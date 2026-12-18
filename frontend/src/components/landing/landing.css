@@ -1,0 +1,217 @@
+/* Изолированные стили премиальной публичной Главной страницы (/).
+ * Не затрагивают плотный CAD-интерфейс внутри рабочего приложения. */
+
+.landing-root {
+  background-color: #000000;
+  color: #f5f5f7;
+  overflow-x: clip;
+  scroll-behavior: smooth;
+}
+
+.landing-root ::selection {
+  background-color: rgba(59, 130, 246, 0.35);
+  color: #ffffff;
+}
+
+.lp-anchor {
+  scroll-margin-top: 76px;
+}
+
+/* Поверхности уровня Apple Pro с тонкой верхней световой кромкой */
+.lp-surface {
+  background-color: #111216;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.lp-surface-hover {
+  transition:
+    border-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-surface-hover:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 20px 50px -24px rgba(0, 0, 0, 0.85);
+}
+
+/* Вертикальный титановый градиент дисплейных заголовков */
+.lp-display-gradient {
+  background-image: linear-gradient(180deg, #ffffff 0%, #f5f5f7 52%, #a1a1aa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Холодный студийный титаново-стальной свет для Hero и 3D-подиума */
+.lp-hero-glow {
+  background:
+    radial-gradient(ellipse 64% 48% at 50% -6%, rgba(148, 163, 184, 0.16) 0%, rgba(59, 130, 246, 0.07) 36%, rgba(0, 0, 0, 0) 74%),
+    radial-gradient(ellipse 46% 32% at 50% 18%, rgba(226, 232, 240, 0.06) 0%, rgba(0, 0, 0, 0) 68%);
+}
+
+.lp-podium-backdrop {
+  background-color: #08090c;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 47%, rgba(186, 204, 224, 0.13) 0%, rgba(59, 130, 246, 0.055) 36%, rgba(8, 9, 12, 0) 72%),
+    radial-gradient(circle at 50% 92%, rgba(255, 255, 255, 0.04) 0%, rgba(8, 9, 12, 0) 56%);
+}
+
+/* Интерактивный аппаратный модуль Drop-панели */
+.lp-drop-module {
+  background: linear-gradient(180deg, #13151b 0%, #0d0f13 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px -28px rgba(0, 0, 0, 0.9);
+  transition:
+    border-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lp-drop-module:hover,
+.lp-drop-module:focus-visible {
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px rgba(59, 130, 246, 0.2),
+    0 24px 60px -24px rgba(59, 130, 246, 0.22);
+}
+
+.lp-drop-module-active {
+  border-color: rgba(59, 130, 246, 0.85);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.12) 0%, #0d0f13 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 2px rgba(59, 130, 246, 0.25),
+    0 24px 70px -20px rgba(59, 130, 246, 0.32);
+}
+
+/* Плавное появление секций (IntersectionObserver) */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 720ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 720ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.lp-reveal.lp-reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Пульсирующая зелёная точка API Online */
+@keyframes lp-status-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+.lp-pulse-ring {
+  animation: lp-status-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-pulse-ring {
+    animation: none;
+  }
+}
+
+/* Тонкие кастомные ползунки Apple-конфигуратора */
+.landing-root input[type='range'].lp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.landing-root input[type='range'].lp-range:focus {
+  outline: none;
+}
+
+.landing-root input[type='range'].lp-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #3b82f6 0%,
+    #3b82f6 var(--lp-progress, 50%),
+    rgba(255, 255, 255, 0.14) var(--lp-progress, 50%),
+    rgba(255, 255, 255, 0.14) 100%
+  );
+}
+
+.landing-root input[type='range'].lp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: #f5f5f7;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(59, 130, 246, 0.25);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.landing-root input[type='range'].lp-range:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+.landing-root input[type='range'].lp-range:active::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.75),
+    0 0 0 4px rgba(59, 130, 246, 0.28);
+}
+
+.landing-root input[type='range'].lp-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.landing-root input[type='range'].lp-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: #3b82f6;
+}
+
+.landing-root input[type='range'].lp-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #f5f5f7;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  transition: transform 140ms ease;
+}

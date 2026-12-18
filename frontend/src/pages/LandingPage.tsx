@@ -1,18 +1,22 @@
 import {
   ArrowRight,
+  ArrowUpRight,
   BarChart3,
   Box,
   Calculator,
   ClipboardList,
-  FileText,
+  Layers,
   Loader2,
-  LogIn,
   Play,
+  Sliders,
   Upload,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BentoSection } from '../components/landing/BentoSection';
+import { LandingNavbar } from '../components/landing/LandingNavbar';
+import { Reveal } from '../components/landing/Reveal';
+import '../components/landing/landing.css';
 import { api, API_DOCS_URL } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCalculatorStore } from '../store/useCalculatorStore';
@@ -22,7 +26,8 @@ const ShowcaseSection = lazy(() =>
   import('../components/landing/ShowcaseSection').then((m) => ({ default: m.ShowcaseSection })),
 );
 
-const ACCEPT_ATTR = '.stl,.3mf,model/stl,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml';
+const ACCEPT_ATTR =
+  '.stl,.3mf,model/stl,model/3mf,application/vnd.ms-package.3dmanufacturing-3dmodel+xml';
 const MAX_FILE_BYTES = 300 * 1024 * 1024;
 
 function isSupportedMeshFile(file: File): boolean {
@@ -32,11 +37,14 @@ function isSupportedMeshFile(file: File): boolean {
 
 function ShowcaseFallback() {
   return (
-    <section id="showcase" className="panel overflow-hidden">
-      <div className="section-title">01 · Интерактивная витрина 3D-кейсов и Live-смета</div>
-      <div className="grid-bg flex h-[420px] items-center justify-center">
-        <div className="panel num px-3 py-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-          Загрузка 3D-витрины и инженерных моделей...
+    <section
+      id="showcase"
+      className="lp-anchor mx-auto w-full max-w-[1280px] px-4 py-20 sm:px-6 sm:py-28 lg:px-8"
+    >
+      <div className="lp-surface lp-podium-backdrop flex h-[480px] items-center justify-center rounded-[24px]">
+        <div className="num flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-xs text-[#86868B] backdrop-blur-md">
+          <Loader2 size={14} className="animate-spin text-[#3B82F6]" />
+          <span>Загрузка студийной 3D-витрины...</span>
         </div>
       </div>
     </section>
@@ -84,7 +92,7 @@ export function LandingPage() {
       .stats(ctrl.signal)
       .then((res) => setStats(res))
       .catch(() => {
-        /* тихо игнорируем при оффлайне; метрики покажут прочерк */
+        /* при оффлайне метрики спокойно отображают прочерк */
       });
 
     return () => ctrl.abort();
@@ -143,7 +151,6 @@ export function LandingPage() {
       navigate(`/q/${stats.sample_quote_slug}`);
       return;
     }
-    // Если БД была пустой до первого сида — инициализируем демо и получаем реальный слаг
     setSampleQuoteBusy(true);
     try {
       await useAuthStore.getState().demoLogin();
@@ -184,212 +191,80 @@ export function LandingPage() {
     if (picked) void handleFileHandoff(picked);
   };
 
-  const dbConnected = healthState === 'online' && health?.db === 'connected';
+  const apiOnline = healthState === 'online' && health?.db === 'connected';
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden" style={{ backgroundColor: 'var(--bg-base)' }}>
-      {/* Закреплённая инженерная шапка (без blur/градиентов) */}
-      <header
-        className="sticky top-0 z-30 w-full"
-        style={{
-          backgroundColor: 'var(--bg-panel)',
-          borderBottom: '1px solid var(--border-default)',
-          paddingTop: 'env(safe-area-inset-top)',
-        }}
-      >
-        <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-3 px-3 sm:px-4">
-          <div className="flex items-center gap-4">
-            <Link to="/" className="flex items-center gap-2">
-              <span className="num text-[13px] font-semibold tracking-tight" style={{ color: 'var(--accent-primary)' }}>
-                СМЕТА3D
-              </span>
-              <span
-                className="num px-1.5 py-0.5 text-[10px]"
-                style={{
-                  border: '1px solid var(--border-default)',
-                  borderRadius: 2,
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                v2.0
-              </span>
-            </Link>
+    <div className="landing-root min-h-[100dvh] w-full">
+      {/* 1. Закреплённая Apple-шапка */}
+      <LandingNavbar
+        isAuthenticated={Boolean(token)}
+        demoBusy={demoBusy}
+        onDemoStudio={() => void handleDemoStudio()}
+      />
 
-            <nav className="hidden items-center gap-1 md:flex" aria-label="Разделы системы">
-              <a
-                href="#showcase"
-                className="px-2 py-1 text-xs"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                Витрина
-              </a>
-              <Link to="/calculator" className="px-2 py-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Калькулятор
-              </Link>
-              <Link to="/orders" className="px-2 py-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                CRM
-              </Link>
-              <Link to="/presets" className="px-2 py-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Пресеты
-              </Link>
-              <Link to="/analytics" className="px-2 py-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Аналитика
-              </Link>
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link to={token ? '/calculator' : '/login'} className="btn">
-              <LogIn size={13} />
-              <span>{token ? 'Кабинет' : 'Войти'}</span>
-            </Link>
-            <button
-              type="button"
-              disabled={demoBusy}
-              onClick={() => void handleDemoStudio()}
-              className="btn btn-primary"
-            >
-              {demoBusy ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
-              <span>Демо-студия</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto flex max-w-[1360px] flex-col gap-3 px-3 py-3 sm:px-4 sm:py-4">
-        {/* HERO-ЭКРАН: плотные 2 колонки на десктопе */}
-        <section className="panel overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            {/* Левая колонка: заголовок, описание, CTA, живые метрики БД */}
-            <div className="flex flex-col justify-between lg:col-span-7 lg:border-r lg:border-[var(--border-default)]">
-              <div className="p-4 sm:p-5">
-                <div className="num inline-flex items-center gap-2 text-[10px] uppercase tracking-wider" style={{ color: 'var(--accent-primary)' }}>
-                  <span>ИНЖЕНЕРНЫЙ ВЕБ-СЛАЙСЕР · FDM 3D-ПЕЧАТЬ</span>
-                  <span style={{ color: 'var(--border-default)' }}>|</span>
-                  <span style={{ color: 'var(--text-secondary)' }}>STL / 3MF · CRM · PDF</span>
-                </div>
-
-                <h1 className="mt-2.5 text-xl font-semibold leading-tight tracking-tight sm:text-2xl lg:text-[28px]">
-                  Расчёт себестоимости 3D-печати по геометрии STL и 3MF
-                </h1>
-
-                <p className="mt-2.5 max-w-2xl text-xs leading-relaxed sm:text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-                  Веб-анализ треугольных мешей в браузере без серверного слайсера: точный объём знаковых
-                  тетраэдров, нависания &gt;45° и автоматический учёт поддержек, раскладка тиража на PEI-столе,
-                  CRM заказов с неизменяемыми снимками расчётов и публичные клиентские сметы.
-                </p>
-
-                {demoError && (
-                  <div
-                    className="mt-3 px-2.5 py-1.5 text-xs"
-                    style={{
-                      color: 'var(--status-error)',
-                      border: '1px solid var(--status-error)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
-                  >
-                    {demoError}
-                  </div>
-                )}
-
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <Link to="/calculator" className="btn btn-primary">
-                    <Calculator size={14} />
-                    <span>Открыть калькулятор</span>
-                    <ArrowRight size={14} />
-                  </Link>
-
-                  <button
-                    type="button"
-                    disabled={demoBusy}
-                    onClick={() => void handleDemoStudio()}
-                    className="btn"
-                    style={{ borderColor: 'var(--accent-primary)', color: 'var(--accent-primary)' }}
-                  >
-                    {demoBusy ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-                    <span>Демо-студия</span>
-                  </button>
-
-                  <a href="#showcase" className="btn">
-                    <span>Витрина 3D-моделей</span>
-                  </a>
-                </div>
-              </div>
-
-              {/* Живая строка метрик из /api/v1/public/stats и /api/v1/health */}
-              <div
-                className="grid grid-cols-2 sm:grid-cols-4"
-                style={{
-                  gap: 1,
-                  backgroundColor: 'var(--border-default)',
-                  borderTop: '1px solid var(--border-default)',
-                }}
-              >
-                <div className="px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-base)' }}>
-                  <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                    Заказов в БД
-                  </div>
-                  <div className="num mt-0.5 text-sm font-semibold">
-                    {stats ? stats.total_orders.toLocaleString('ru-RU') : '—'}
-                  </div>
-                </div>
-
-                <div className="px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-base)' }}>
-                  <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                    Принтеров
-                  </div>
-                  <div className="num mt-0.5 text-sm font-semibold">
-                    {stats ? stats.total_printers.toLocaleString('ru-RU') : '—'}
-                  </div>
-                </div>
-
-                <div className="px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-base)' }}>
-                  <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                    Филаментов
-                  </div>
-                  <div className="num mt-0.5 text-sm font-semibold">
-                    {stats ? stats.total_filaments.toLocaleString('ru-RU') : '—'}
-                  </div>
-                </div>
-
-                <div className="px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-base)' }}>
-                  <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                    PostgreSQL
-                  </div>
-                  <div className="num mt-0.5 flex items-center gap-1.5 text-xs font-semibold">
-                    <span
-                      className="inline-block h-2 w-2 shrink-0"
-                      style={{
-                        backgroundColor: dbConnected
-                          ? 'var(--status-ok)'
-                          : healthState === 'loading'
-                            ? 'var(--status-warning)'
-                            : 'var(--status-error)',
-                      }}
-                    />
-                    <span
-                      style={{
-                        color: dbConnected
-                          ? 'var(--status-ok)'
-                          : healthState === 'loading'
-                            ? 'var(--status-warning)'
-                            : 'var(--status-error)',
-                      }}
-                    >
-                      {dbConnected
-                        ? `ОНЛАЙН${latencyMs != null ? ` · ${latencyMs} мс` : ''}`
-                        : healthState === 'loading'
-                          ? 'ПРОГРЕВ...'
-                          : 'ОФЛАЙН'}
-                    </span>
-                  </div>
-                </div>
-              </div>
+      <main>
+        {/* 2. Кинематографичный Hero-экран на полную высоту */}
+        <section className="lp-hero-glow relative flex min-h-[88dvh] flex-col justify-center px-4 pb-16 pt-28 sm:px-6 sm:pb-20 sm:pt-36 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1040px] flex-col items-center text-center">
+            {/* Сдержанный инженерный шильдик */}
+            <div className="num inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1 text-[11px] font-medium tracking-[0.06em] text-[#A1A1AA]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
+              <span>ИНЖЕНЕРНЫЙ ВЕБ-СЛАЙСЕР · FDM 3D-ПЕЧАТЬ</span>
             </div>
 
-            {/* Правая колонка: интерактивная CAD Dropzone для .stl / .3mf */}
+            {/* Крупный дисплейный заголовок с титановым градиентом */}
+            <h1 className="lp-display-gradient mt-6 max-w-4xl text-4xl font-semibold leading-[1.03] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
+              Точная смета 3D-печати.
+              <br />
+              Из STL за секунду.
+            </h1>
+
+            {/* Лаконичный подзаголовок в 2 строки */}
+            <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-[#86868B] sm:text-[18px] sm:leading-[1.55]">
+              Анализ треугольных мешей и нависаний в браузере, расчёт себестоимости партии, CRM
+              заказов и публичные клиентские сметы — в одной быстрой студии.
+            </p>
+
+            {demoError && (
+              <div
+                role="alert"
+                className="mt-5 rounded-full border border-red-500/35 bg-red-500/10 px-4 py-1.5 text-xs text-red-300"
+              >
+                {demoError}
+              </div>
+            )}
+
+            {/* Две чистые pill-кнопки CTA */}
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-9">
+              <Link
+                to="/calculator"
+                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#3B82F6] px-6 text-[14px] font-semibold text-white shadow-[0_10px_34px_rgba(59,130,246,0.34)] transition-all hover:bg-[#2563EB] active:scale-[0.98] sm:px-7 sm:text-[15px]"
+              >
+                <span>Открыть калькулятор</span>
+                <ArrowRight
+                  size={16}
+                  className="transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+
+              <button
+                type="button"
+                disabled={demoBusy}
+                onClick={() => void handleDemoStudio()}
+                className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/[0.16] bg-white/[0.06] px-6 text-[14px] font-medium text-[#F5F5F7] backdrop-blur-md transition-all hover:border-white/[0.28] hover:bg-white/[0.11] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:px-7 sm:text-[15px]"
+              >
+                {demoBusy ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Play size={14} className="fill-current" />
+                )}
+                <span>Запустить демо</span>
+              </button>
+            </div>
+
+            {/* Интерактивный аппаратный Drop-модуль для .STL / .3MF */}
             <div
-              className="grid-bg relative flex flex-col justify-between p-4 sm:p-5 lg:col-span-5"
+              className="mt-10 w-full max-w-[780px] sm:mt-12"
               onDragEnter={onDragEnter}
               onDragOver={onDragOver}
               onDragLeave={onDragLeave}
@@ -417,70 +292,65 @@ export function LandingPage() {
                     fileInputRef.current?.click();
                   }
                 }}
-                className="relative flex flex-1 cursor-pointer flex-col items-center justify-center p-5 text-center transition-colors"
-                style={{
-                  minHeight: 224,
-                  backgroundColor: dragActive ? 'rgba(59, 130, 246, 0.08)' : 'rgba(17, 20, 26, 0.88)',
-                  border: `1px dashed ${dragActive ? 'var(--accent-primary)' : '#3a4150'}`,
-                  borderRadius: 'var(--radius-sm)',
-                }}
+                className={`lp-drop-module group relative cursor-pointer rounded-[22px] p-4 text-left sm:p-5 ${
+                  dragActive ? 'lp-drop-module-active' : ''
+                }`}
               >
-                {/* CAD-метки в углах */}
-                <span className="num pointer-events-none absolute left-2 top-1.5 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                  + X:0 Y:0
-                </span>
-                <span className="num pointer-events-none absolute right-2 top-1.5 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                  STL · 3MF
-                </span>
-
+                {/* Внутренняя пунктирная рамка аппаратного сканера */}
                 <div
-                  className="flex h-10 w-10 items-center justify-center"
+                  className="flex flex-col items-center justify-between gap-4 rounded-[16px] border border-dashed px-4 py-5 transition-colors sm:flex-row sm:px-6 sm:py-5"
                   style={{
-                    backgroundColor: 'var(--bg-input)',
-                    border: `1px solid ${dragActive ? 'var(--accent-primary)' : 'var(--border-default)'}`,
-                    borderRadius: 'var(--radius-sm)',
-                    color: 'var(--accent-primary)',
+                    borderColor: dragActive
+                      ? 'rgba(59, 130, 246, 0.7)'
+                      : 'rgba(255, 255, 255, 0.12)',
                   }}
                 >
-                  {dropBusy ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
-                </div>
+                  <div className="flex flex-col items-center gap-3.5 text-center sm:flex-row sm:text-left">
+                    <div
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border transition-all duration-200 group-hover:border-[#3B82F6]/50"
+                      style={{
+                        backgroundColor: dragActive
+                          ? 'rgba(59, 130, 246, 0.18)'
+                          : 'rgba(255, 255, 255, 0.04)',
+                        borderColor: dragActive
+                          ? 'rgba(59, 130, 246, 0.6)'
+                          : 'rgba(255, 255, 255, 0.1)',
+                        color: '#3B82F6',
+                      }}
+                    >
+                      {dropBusy ? (
+                        <Loader2 size={22} className="animate-spin" />
+                      ) : dragActive ? (
+                        <Upload size={22} />
+                      ) : (
+                        <Box size={22} />
+                      )}
+                    </div>
 
-                <div className="mt-3 text-sm font-semibold">
-                  {dropBusy
-                    ? 'Подготовка 3D-калькулятора...'
-                    : dragActive
-                      ? 'Отпустите файл для расчёта'
-                      : 'Перетащите .STL или .3MF модель'}
-                </div>
+                    <div>
+                      <div className="text-[14px] font-medium text-[#F5F5F7] sm:text-[15px]">
+                        {dropBusy
+                          ? 'Подготавливаем 3D-калькулятор и расчёт...'
+                          : dragActive
+                            ? 'Отпустите файл для мгновенного расчёта'
+                            : 'Перетащите .STL или .3MF — расчёт геометрии и сметы за секунду'}
+                      </div>
+                      <div className="num mt-1 text-[11px] text-[#86868B]">
+                        ASCII / Binary STL · 3MF · до 300 МБ · мгновенный вход в демо-студию
+                      </div>
+                    </div>
+                  </div>
 
-                <div className="mt-1 max-w-xs text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Мгновенный перенос на PEI-стол калькулятора с расчётом объёма, нависаний и себестоимости.
-                </div>
-
-                <div className="mt-3 flex items-center gap-2">
-                  <span
-                    className="btn pointer-events-none"
-                    style={{ borderColor: 'var(--accent-primary)', color: 'var(--text-primary)' }}
-                  >
-                    Выбрать файл с диска
+                  <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.05] px-4 text-[12px] font-medium text-[#F5F5F7] transition-colors group-hover:border-[#3B82F6]/60 group-hover:bg-[#3B82F6]/15">
+                    <span>Выбрать файл</span>
                   </span>
-                </div>
-
-                <div className="num mt-3 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                  ASCII / Binary STL · 3MF · до 300 МБ · авто-вход в демо-студию
                 </div>
               </div>
 
               {dropError && (
                 <div
-                  className="mt-2.5 px-2.5 py-1.5 text-xs"
                   role="alert"
-                  style={{
-                    backgroundColor: 'var(--bg-panel)',
-                    color: 'var(--status-error)',
-                    border: '1px solid var(--status-error)',
-                    borderRadius: 'var(--radius-sm)',
-                  }}
+                  className="mt-3 rounded-[12px] border border-red-500/35 bg-red-500/10 px-4 py-2 text-center text-xs text-red-300"
                 >
                   {dropError}
                 </div>
@@ -489,12 +359,79 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* СЕКЦИЯ 01: Интерактивная витрина 3D-кейсов и Live-смета */}
-        <Suspense fallback={<ShowcaseFallback />}>
-          <ShowcaseSection />
-        </Suspense>
+        {/* Спокойная полоса живой телеметрии из /api/v1/public/stats */}
+        <section
+          aria-label="Живая телеметрия платформы"
+          className="border-y border-white/[0.08] bg-[#08090C]/90"
+        >
+          <div className="mx-auto grid max-w-[1280px] grid-cols-2 gap-y-4 px-4 py-4 sm:px-6 md:grid-cols-4 lg:px-8">
+            <div className="flex flex-col gap-0.5 md:border-r md:border-white/[0.06] md:pr-6">
+              <span className="text-[11px] text-[#6E6E73]">Заказов в PostgreSQL</span>
+              <span className="num text-[17px] font-semibold text-[#F5F5F7]">
+                {stats ? stats.total_orders.toLocaleString('ru-RU') : '—'}
+              </span>
+            </div>
 
-        {/* СЕКЦИЯ 02: Инженерный Bento-блок */}
+            <div className="flex flex-col gap-0.5 md:border-r md:border-white/[0.06] md:px-6">
+              <span className="text-[11px] text-[#6E6E73]">Пресеты принтеров</span>
+              <span className="num text-[17px] font-semibold text-[#F5F5F7]">
+                {stats ? stats.total_printers.toLocaleString('ru-RU') : '—'}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-0.5 md:border-r md:border-white/[0.06] md:px-6">
+              <span className="text-[11px] text-[#6E6E73]">База филаментов</span>
+              <span className="num text-[17px] font-semibold text-[#F5F5F7]">
+                {stats ? stats.total_filaments.toLocaleString('ru-RU') : '—'}
+              </span>
+            </div>
+
+            <div className="flex flex-col justify-center gap-0.5 md:pl-6">
+              <span className="text-[11px] text-[#6E6E73]">Статус облачного API</span>
+              <div className="num flex items-center gap-2 text-[13px] font-medium">
+                <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+                  {apiOnline && (
+                    <span className="lp-pulse-ring absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                  )}
+                  <span
+                    className="relative inline-flex h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: apiOnline
+                        ? '#22C55E'
+                        : healthState === 'loading'
+                          ? '#F59E0B'
+                          : '#EF4444',
+                    }}
+                  />
+                </span>
+                <span
+                  style={{
+                    color: apiOnline
+                      ? '#4ADE80'
+                      : healthState === 'loading'
+                        ? '#FBBF24'
+                        : '#F87171',
+                  }}
+                >
+                  {apiOnline
+                    ? `API Online${latencyMs != null ? ` · ${latencyMs} мс` : ''}`
+                    : healthState === 'loading'
+                      ? 'Подключение...'
+                      : 'API Offline'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Главный гвоздь программы — Студийный 3D-слайдер кейсов + Live-смета */}
+        <Reveal>
+          <Suspense fallback={<ShowcaseFallback />}>
+            <ShowcaseSection />
+          </Suspense>
+        </Reveal>
+
+        {/* 4. Асимметричная Apple-style Bento-сетка возможностей */}
         <BentoSection
           stats={stats}
           health={health}
@@ -504,141 +441,204 @@ export function LandingPage() {
           onOpenSampleQuote={() => void handleOpenSampleQuote()}
         />
 
-        {/* СЕКЦИЯ 03: Нижний навигационный хаб по всем 5 модулям */}
-        <section className="panel overflow-hidden">
-          <div className="section-title">03 · Навигация по модулям «Смета3D»</div>
-          <div
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5"
-            style={{ gap: 1, backgroundColor: 'var(--border-default)' }}
-          >
-            <Link
-              to="/calculator"
-              className="flex flex-col justify-between gap-2 p-3 transition-colors hover:bg-[var(--bg-input)]"
-              style={{ backgroundColor: 'var(--bg-panel)' }}
+        {/* 5. Финальный CTA-блок + быстрая сетка переходов во все 5 разделов */}
+        <section className="mx-auto w-full max-w-[1280px] px-4 pb-24 pt-10 sm:px-6 sm:pb-28 lg:px-8">
+          <Reveal>
+            <div
+              className="lp-surface relative overflow-hidden rounded-[24px] p-6 sm:p-10 lg:p-14"
+              style={{
+                backgroundImage:
+                  'radial-gradient(ellipse 70% 55% at 50% 0%, rgba(148, 163, 184, 0.12) 0%, rgba(59, 130, 246, 0.05) 42%, rgba(17, 18, 22, 0) 76%)',
+              }}
             >
-              <div className="flex items-center justify-between">
-                <span className="num text-[10px]" style={{ color: 'var(--accent-primary)' }}>
-                  01
-                </span>
-                <Calculator size={14} style={{ color: 'var(--text-secondary)' }} />
-              </div>
-              <div>
-                <div className="text-xs font-semibold">3D-Калькулятор</div>
-                <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  PEI-стол, срез слоёв, тираж и нависания
+              <div className="mx-auto max-w-2xl text-center">
+                <div className="num text-[11px] font-medium uppercase tracking-[0.14em] text-[#3B82F6]">
+                  Готово к работе в браузере
                 </div>
-              </div>
-            </Link>
+                <h2 className="lp-display-gradient mt-3 text-3xl font-semibold leading-[1.08] tracking-[-0.03em] sm:text-5xl">
+                  Считайте сметы точно с первого заказа.
+                </h2>
+                <p className="mt-4 text-[15px] leading-relaxed text-[#86868B] sm:text-[16px]">
+                  Откройте рабочую студию с загруженным парком принтеров, филаментами и реальными
+                  заказами в один клик — без долгой настройки.
+                </p>
 
-            <Link
-              to="/orders"
-              className="flex flex-col justify-between gap-2 p-3 transition-colors hover:bg-[var(--bg-input)]"
-              style={{ backgroundColor: 'var(--bg-panel)' }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="num text-[10px]" style={{ color: 'var(--accent-primary)' }}>
-                  02
-                </span>
-                <ClipboardList size={14} style={{ color: 'var(--text-secondary)' }} />
-              </div>
-              <div>
-                <div className="text-xs font-semibold">CRM заказов</div>
-                <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  Статусы, поиск, JSONB-снимки и PDF/CSV
-                </div>
-              </div>
-            </Link>
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    disabled={demoBusy}
+                    onClick={() => void handleDemoStudio()}
+                    className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F5F5F7] px-7 text-[14px] font-semibold text-black transition-all hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:text-[15px]"
+                  >
+                    {demoBusy ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <Play size={14} className="fill-current" />
+                    )}
+                    <span>Открыть демо-студию</span>
+                  </button>
 
-            <Link
-              to="/presets"
-              className="flex flex-col justify-between gap-2 p-3 transition-colors hover:bg-[var(--bg-input)]"
-              style={{ backgroundColor: 'var(--bg-panel)' }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="num text-[10px]" style={{ color: 'var(--accent-primary)' }}>
-                  03
-                </span>
-                <Box size={14} style={{ color: 'var(--text-secondary)' }} />
-              </div>
-              <div>
-                <div className="text-xs font-semibold">База пресетов</div>
-                <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  Парк принтеров, филаменты и тарифы
+                  <Link
+                    to="/calculator"
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/[0.16] bg-white/[0.05] px-7 text-[14px] font-medium text-[#F5F5F7] transition-all hover:border-white/[0.28] hover:bg-white/[0.1] sm:text-[15px]"
+                  >
+                    <span>Перейти в калькулятор</span>
+                    <ArrowRight size={15} />
+                  </Link>
                 </div>
               </div>
-            </Link>
 
-            <Link
-              to="/analytics"
-              className="flex flex-col justify-between gap-2 p-3 transition-colors hover:bg-[var(--bg-input)]"
-              style={{ backgroundColor: 'var(--bg-panel)' }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="num text-[10px]" style={{ color: 'var(--accent-primary)' }}>
-                  04
-                </span>
-                <BarChart3 size={14} style={{ color: 'var(--text-secondary)' }} />
-              </div>
-              <div>
-                <div className="text-xs font-semibold">Аналитика</div>
-                <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  Выручка, прибыль, маржа и расход кг
-                </div>
-              </div>
-            </Link>
+              {/* Быстрая сетка переходов во все 5 разделов */}
+              <div className="mt-10 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-8 sm:grid-cols-2 lg:mt-12 lg:grid-cols-5">
+                <Link
+                  to="/calculator"
+                  className="group flex flex-col justify-between gap-4 rounded-[16px] border border-white/[0.08] bg-[#08090C]/85 p-4 transition-all hover:border-white/[0.2] hover:bg-[#14161D]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-[#3B82F6]">
+                      <Calculator size={15} />
+                    </span>
+                    <ArrowUpRight
+                      size={15}
+                      className="text-[#6E6E73] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#F5F5F7]">Калькулятор</div>
+                    <div className="mt-1 text-[12px] leading-snug text-[#86868B]">
+                      3D-вьювер, PEI-стол, нависания и срез
+                    </div>
+                  </div>
+                </Link>
 
-            <button
-              type="button"
-              onClick={() => void handleOpenSampleQuote()}
-              disabled={sampleQuoteBusy}
-              className="flex cursor-pointer flex-col justify-between gap-2 p-3 text-left transition-colors hover:bg-[var(--bg-input)]"
-              style={{ backgroundColor: 'var(--bg-panel)' }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="num text-[10px]" style={{ color: 'var(--accent-primary)' }}>
-                  05
-                </span>
-                <FileText size={14} style={{ color: 'var(--text-secondary)' }} />
+                <Link
+                  to="/orders"
+                  className="group flex flex-col justify-between gap-4 rounded-[16px] border border-white/[0.08] bg-[#08090C]/85 p-4 transition-all hover:border-white/[0.2] hover:bg-[#14161D]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-[#3B82F6]">
+                      <ClipboardList size={15} />
+                    </span>
+                    <ArrowUpRight
+                      size={15}
+                      className="text-[#6E6E73] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#F5F5F7]">CRM заказов</div>
+                    <div className="mt-1 text-[12px] leading-snug text-[#86868B]">
+                      Статусы, JSONB-снимки, PDF и CSV
+                    </div>
+                  </div>
+                </Link>
+
+                <Link
+                  to="/presets"
+                  className="group flex flex-col justify-between gap-4 rounded-[16px] border border-white/[0.08] bg-[#08090C]/85 p-4 transition-all hover:border-white/[0.2] hover:bg-[#14161D]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-[#3B82F6]">
+                      <Sliders size={15} />
+                    </span>
+                    <ArrowUpRight
+                      size={15}
+                      className="text-[#6E6E73] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#F5F5F7]">База пресетов</div>
+                    <div className="mt-1 text-[12px] leading-snug text-[#86868B]">
+                      Парк принтеров, катушки и тарифы
+                    </div>
+                  </div>
+                </Link>
+
+                <Link
+                  to="/analytics"
+                  className="group flex flex-col justify-between gap-4 rounded-[16px] border border-white/[0.08] bg-[#08090C]/85 p-4 transition-all hover:border-white/[0.2] hover:bg-[#14161D]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-[#3B82F6]">
+                      <BarChart3 size={15} />
+                    </span>
+                    <ArrowUpRight
+                      size={15}
+                      className="text-[#6E6E73] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#F5F5F7]">Аналитика</div>
+                    <div className="mt-1 text-[12px] leading-snug text-[#86868B]">
+                      Выручка, прибыль, маржа и расход кг
+                    </div>
+                  </div>
+                </Link>
+
+                <button
+                  type="button"
+                  disabled={demoBusy}
+                  onClick={() => void handleDemoStudio()}
+                  className="group flex cursor-pointer flex-col justify-between gap-4 rounded-[16px] border border-[#3B82F6]/35 bg-[#3B82F6]/[0.08] p-4 text-left transition-all hover:border-[#3B82F6]/65 hover:bg-[#3B82F6]/[0.14] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#3B82F6]/35 bg-[#3B82F6]/15 text-[#93C5FD]">
+                      {demoBusy ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <Layers size={15} />
+                      )}
+                    </span>
+                    <ArrowUpRight
+                      size={15}
+                      className="text-[#93C5FD] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    />
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#F5F5F7]">Демо-студия</div>
+                    <div className="mt-1 text-[12px] leading-snug text-[#93C5FD]/80">
+                      Мгновенный вход с тестовыми данными
+                    </div>
+                  </div>
+                </button>
               </div>
-              <div>
-                <div className="text-xs font-semibold">Публичная смета</div>
-                <div className="num mt-0.5 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  /q/{stats?.sample_quote_slug ?? 'пример'} · без авторизации
-                </div>
-              </div>
-            </button>
-          </div>
+            </div>
+          </Reveal>
         </section>
       </main>
 
-      {/* Компактный инженерный футер */}
+      {/* Чистый минималистичный футер */}
       <footer
-        className="mt-2 w-full"
-        style={{
-          backgroundColor: 'var(--bg-panel)',
-          borderTop: '1px solid var(--border-default)',
-          paddingBottom: 'env(safe-area-inset-bottom)',
-        }}
+        className="border-t border-white/[0.08] bg-black"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2 px-3 py-3 text-[11px] sm:px-4" style={{ color: 'var(--text-secondary)' }}>
-          <div className="flex items-center gap-2">
-            <span className="num font-semibold" style={{ color: 'var(--text-primary)' }}>
-              СМЕТА3D v2.0
-            </span>
-            <span>·</span>
-            <span>Инженерный расчёт 3D-печати</span>
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 py-7 text-[12px] text-[#86868B] sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5">
+            <span className="font-semibold text-[#F5F5F7]">Смета3D</span>
+            <span className="num text-[11px] text-[#6E6E73]">v2.0</span>
+            <span className="text-white/15">·</span>
+            <span>Инженерная платформа расчёта 3D-печати</span>
           </div>
-          <div className="num flex flex-wrap items-center gap-3">
-            <span>React 19 · Three.js · FastAPI · PostgreSQL 16</span>
+
+          <div className="num flex flex-wrap items-center gap-5 text-[11px]">
+            <button
+              type="button"
+              disabled={sampleQuoteBusy}
+              onClick={() => void handleOpenSampleQuote()}
+              className="cursor-pointer text-[#86868B] transition-colors hover:text-[#F5F5F7] disabled:opacity-60"
+            >
+              Пример КП /q/{stats?.sample_quote_slug ?? '...'}
+            </button>
             <a
               href={API_DOCS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline"
-              style={{ color: 'var(--text-primary)' }}
+              className="text-[#86868B] transition-colors hover:text-[#F5F5F7]"
             >
               API /docs
             </a>
+            <span className="hidden text-[#6E6E73] sm:inline">
+              Three.js · FastAPI · PostgreSQL 16
+            </span>
           </div>
         </div>
       </footer>
