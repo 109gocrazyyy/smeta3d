@@ -1,6 +1,7 @@
 import { Download, FileText, Save, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { CostBreakdown } from '../components/calculator/CostBreakdown';
+import { PrintAdvisorPanel } from '../components/calculator/PrintAdvisorPanel';
 import { SaveOrderModal } from '../components/calculator/SaveOrderModal';
 import { NumField } from '../components/ui/NumField';
 import { exportQuoteCsv } from '../lib/exportCsv';
@@ -265,6 +266,8 @@ export function CalculatorPage() {
           </div>
         </div>
       </Block>
+
+      <PrintAdvisorPanel />
 
       <Block title="Параметры печати">
         <div className="flex flex-col gap-3">
