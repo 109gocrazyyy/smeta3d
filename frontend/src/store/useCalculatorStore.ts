@@ -1,0 +1,147 @@
+import { create } from 'zustand';
+import { api, ApiError } from '../lib/api';
+import type {
+  FilamentPresetResponse,
+  PrinterPresetResponse,
+  QuoteCalculateRequest,
+  QuoteCalculateResponse,
+} from '../types/api';
+
+export interface Dimensions {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface ModelGeometry {
+  filename: string;
+  volumeCm3: number | null;
+  manualWeightG: number | null;
+  dimensions: Dimensions;
+  overhangPercent: number;
+}
+
+export interface PrintParams {
+  infill: number;
+  printHours: number;
+  quantity: number;
+  defectRate: number;
+  laborHours: number;
+  markupPercent: number;
+}
+
+interface CalculatorState extends ModelGeometry, PrintParams {
+  printerId: string | null;
+  filamentId: string | null;
+  printers: PrinterPresetResponse[];
+  filaments: FilamentPresetResponse[];
+  presetsLoading: boolean;
+  presetsError: string | null;
+  result: QuoteCalculateResponse | null;
+  calcLoading: boolean;
+  calcError: string | null;
+
+  /** Точка входа для Three.js-движка: обновление геометрии модели. */
+  setGeometry: (patch: Partial<ModelGeometry>) => void;
+  setParams: (patch: Partial<PrintParams>) => void;
+  setPrinterId: (id: string) => void;
+  setFilamentId: (id: string) => void;
+  loadPresets: () => Promise<void>;
+  calculate: (signal?: AbortSignal) => Promise<void>;
+}
+
+/** Собирает тело запроса /quotes/calculate или null, если данных недостаточно. */
+export function buildCalcRequest(s: CalculatorState): QuoteCalculateRequest | null {
+  if (!s.printerId || !s.filamentId) return null;
+  const hasVolume = s.volumeCm3 != null && s.volumeCm3 > 0;
+  const hasWeight = s.manualWeightG != null && s.manualWeightG > 0;
+  if (!hasVolume && !hasWeight) return null;
+  if (!(s.printHours > 0) || s.quantity < 1) return null;
+  return {
+    printer_id: s.printerId,
+    filament_id: s.filamentId,
+    volume_cm3: hasVolume ? s.volumeCm3 : null,
+    manual_weight_g: hasWeight ? s.manualWeightG : null,
+    infill_percent: s.infill,
+    print_hours: s.printHours,
+    quantity: s.quantity,
+    defect_rate_percent: s.defectRate,
+    labor_hours: s.laborHours,
+    markup_percent: s.markupPercent,
+  };
+}
+
+export const useCalculatorStore = create<CalculatorState>((set, get) => ({
+  filename: '',
+  volumeCm3: null,
+  manualWeightG: null,
+  dimensions: { x: 0, y: 0, z: 0 },
+  overhangPercent: 0,
+
+  printerId: null,
+  filamentId: null,
+  infill: 20,
+  printHours: 2,
+  quantity: 1,
+  defectRate: 5,
+  laborHours: 0,
+  markupPercent: 50,
+
+  printers: [],
+  filaments: [],
+  presetsLoading: false,
+  presetsError: null,
+  result: null,
+  calcLoading: false,
+  calcError: null,
+
+  setGeometry: (patch) => set(patch),
+  setParams: (patch) => set(patch),
+  setPrinterId: (id) => set({ printerId: id }),
+  setFilamentId: (id) => set({ filamentId: id }),
+
+  loadPresets: async () => {
+    set({ presetsLoading: true, presetsError: null });
+    try {
+      const [printers, filaments] = await Promise.all([api.presets.printers(), api.presets.filaments()]);
+      const s = get();
+      set({
+        printers,
+        filaments,
+        presetsLoading: false,
+        printerId:
+          s.printerId && printers.some((p) => p.id === s.printerId)
+            ? s.printerId
+            : (printers.find((p) => p.is_default) ?? printers[0])?.id ?? null,
+        filamentId:
+          s.filamentId && filaments.some((f) => f.id === s.filamentId)
+            ? s.filamentId
+            : (filaments.find((f) => f.is_default) ?? filaments[0])?.id ?? null,
+      });
+    } catch (e) {
+      set({
+        presetsLoading: false,
+        presetsError: e instanceof ApiError ? e.message : 'Не удалось загрузить пресеты.',
+      });
+    }
+  },
+
+  calculate: async (signal) => {
+    const req = buildCalcRequest(get());
+    if (!req) {
+      set({ result: null, calcError: null, calcLoading: false });
+      return;
+    }
+    set({ calcLoading: true, calcError: null });
+    try {
+      const result = await api.quotes.calculate(req, signal);
+      set({ result, calcLoading: false });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      set({
+        calcLoading: false,
+        calcError: e instanceof ApiError ? e.message : 'Ошибка расчёта.',
+      });
+    }
+  },
+}));

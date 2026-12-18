@@ -1,0 +1,133 @@
+// Типы 1-в-1 с Pydantic-схемами бэкенда (backend/app/schemas/*).
+
+export type MaterialType = 'PLA' | 'PETG' | 'ABS' | 'TPU' | 'ASA' | 'PA';
+export type OrderStatus = 'new' | 'printing' | 'done' | 'delivered' | 'cancelled';
+
+// --- auth ---
+export interface UserRegisterRequest {
+  email: string;
+  password: string;
+  studio_name?: string;
+  default_electricity_rate?: number;
+  default_labor_rate?: number;
+}
+
+export interface UserLoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface UserResponse {
+  id: string;
+  email: string;
+  studio_name: string;
+  default_electricity_rate: number;
+  default_labor_rate: number;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: UserResponse;
+}
+
+// --- presets ---
+export interface PrinterPresetResponse {
+  id: string;
+  user_id: string;
+  name: string;
+  power_watts: number;
+  purchase_price: number;
+  lifespan_hours: number;
+  nozzle_diameter: number;
+  build_x: number;
+  build_y: number;
+  build_z: number;
+  is_default: boolean;
+}
+
+export interface FilamentPresetResponse {
+  id: string;
+  user_id: string;
+  name: string;
+  material_type: MaterialType;
+  density_g_cm3: number;
+  price_per_kg: number;
+  color_hex: string;
+  is_default: boolean;
+}
+
+// --- quotes ---
+export interface QuoteCalculateRequest {
+  printer_id: string;
+  filament_id: string;
+  volume_cm3?: number | null;
+  manual_weight_g?: number | null;
+  infill_percent: number;
+  print_hours: number;
+  quantity: number;
+  defect_rate_percent: number;
+  labor_hours: number;
+  markup_percent: number;
+  electricity_rate?: number | null;
+  labor_rate?: number | null;
+}
+
+export interface QuoteCalculateResponse {
+  weight_per_unit_g: number;
+  total_weight_g: number;
+  weight_source: string;
+  total_print_hours: number;
+  material_cost: number;
+  electricity_cost: number;
+  depreciation_cost: number;
+  labor_cost: number;
+  base_cost: number;
+  defect_reserve_cost: number;
+  cost_price: number;
+  total_price: number;
+  profit: number;
+  margin_percent: number;
+  unit_price: number;
+  unit_cost_price: number;
+  calculation_snapshot: Record<string, unknown>;
+}
+
+export interface PublicQuoteResponse {
+  public_slug: string;
+  studio_name: string;
+  client_name: string;
+  model_filename: string;
+  status: OrderStatus;
+  total_price: number;
+  notes: string;
+  created_at: string;
+  calculation_snapshot: Record<string, unknown>;
+}
+
+// --- orders ---
+export interface OrderCreateRequest {
+  client_name: string;
+  client_contact?: string;
+  model_filename?: string;
+  notes?: string;
+  calculation: QuoteCalculateRequest;
+}
+
+export interface OrderResponse {
+  id: string;
+  user_id: string;
+  public_slug: string;
+  client_name: string;
+  client_contact: string;
+  model_filename: string;
+  status: OrderStatus;
+  total_price: number;
+  cost_price: number;
+  profit: number;
+  calculation_snapshot: Record<string, unknown>;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
