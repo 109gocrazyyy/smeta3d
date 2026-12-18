@@ -1,0 +1,18 @@
+:root {
+  --bg-base: #0B0D10;
+  --bg-panel: #11141A;
+  --bg-input: #161B22;
+  --border-default: #232730;
+  --text-primary: #E6EDF3;
+  --text-secondary: #8B949E;
+  --accent-primary: #3B82F6;
+  --status-warning: #F59E0B;
+  --status-error: #EF4444;
+  --status-ok: #22C55E;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+}
