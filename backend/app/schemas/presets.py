@@ -143,3 +143,10 @@ class FilamentPresetResponse(BaseModel):
     price_per_kg: float
     color_hex: str
     is_default: bool
+
+
+class SeedDefaultPresetsResponse(BaseModel):
+    """Результат загрузки стартового набора пресетов."""
+
+    printers_added: int
+    filaments_added: int

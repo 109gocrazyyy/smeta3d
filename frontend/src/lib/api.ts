@@ -18,6 +18,7 @@ import type {
   PublicStatsResponse,
   QuoteCalculateRequest,
   QuoteCalculateResponse,
+  SeedDefaultPresetsResponse,
   UserLoginRequest,
   UserRegisterRequest,
   UserResponse,
@@ -131,6 +132,8 @@ export const api = {
       request<FilamentPresetResponse>(`/presets/filaments/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
     deleteFilament: (id: string) =>
       request<void>(`/presets/filaments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    seedDefaults: () =>
+      request<SeedDefaultPresetsResponse>('/presets/seed-defaults', { method: 'POST' }),
   },
   quotes: {
     calculate: (body: QuoteCalculateRequest, signal?: AbortSignal) =>

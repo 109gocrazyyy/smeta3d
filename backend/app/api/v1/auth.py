@@ -14,6 +14,7 @@ from app.schemas.auth import (
     UserRegisterRequest,
     UserResponse,
 )
+from app.services.seed import seed_default_presets_for_user
 
 router = APIRouter(prefix="/auth", tags=["Авторизация"])
 
@@ -44,6 +45,8 @@ async def register(
         default_labor_rate=payload.default_labor_rate,
     )
     db.add(user)
+    await db.flush()
+    await seed_default_presets_for_user(db, user.id)
     await db.commit()
     await db.refresh(user)
 

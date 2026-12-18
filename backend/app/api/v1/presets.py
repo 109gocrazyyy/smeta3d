@@ -16,9 +16,28 @@ from app.schemas.presets import (
     PrinterPresetCreate,
     PrinterPresetResponse,
     PrinterPresetUpdate,
+    SeedDefaultPresetsResponse,
 )
+from app.services.seed import seed_default_presets_for_user
 
 router = APIRouter(prefix="/presets", tags=["Пресеты оборудования и материалов"])
+
+
+@router.post(
+    "/seed-defaults",
+    response_model=SeedDefaultPresetsResponse,
+    summary="Загрузить стартовый набор пресетов принтеров и филаментов",
+)
+async def seed_default_presets(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> SeedDefaultPresetsResponse:
+    printers_added, filaments_added = await seed_default_presets_for_user(db, current_user.id)
+    await db.commit()
+    return SeedDefaultPresetsResponse(
+        printers_added=printers_added,
+        filaments_added=filaments_added,
+    )
 
 
 # --- Принтеры ---

@@ -83,6 +83,11 @@ export interface FilamentPresetResponse {
   is_default: boolean;
 }
 
+export interface SeedDefaultPresetsResponse {
+  printers_added: number;
+  filaments_added: number;
+}
+
 // --- quotes ---
 export interface QuoteCalculateRequest {
   printer_id: string;

@@ -1,4 +1,4 @@
-import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { Layers, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Modal } from '../components/ui/Modal';
 import { NumField } from '../components/ui/NumField';
@@ -379,6 +379,8 @@ export function PresetsPage() {
 
   const [tab, setTab] = useState<TabKey>('printers');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [seedBusy, setSeedBusy] = useState(false);
+  const [seedNotice, setSeedNotice] = useState<string | null>(null);
 
   const [printerModal, setPrinterModal] = useState<{ open: boolean; item: PrinterPresetResponse | null }>({
     open: false,
@@ -394,6 +396,28 @@ export function PresetsPage() {
   useEffect(() => {
     void loadPresets();
   }, [loadPresets]);
+
+  const handleSeedDefaults = async () => {
+    if (seedBusy) return;
+    setSeedBusy(true);
+    setActionError(null);
+    setSeedNotice(null);
+    try {
+      const res = await api.presets.seedDefaults();
+      await loadPresets();
+      if (res.printers_added === 0 && res.filaments_added === 0) {
+        setSeedNotice('Все базовые пресеты уже загружены.');
+      } else {
+        setSeedNotice(
+          `Загружены базовые пресеты: принтеров +${res.printers_added}, филаментов +${res.filaments_added}.`,
+        );
+      }
+    } catch (e) {
+      setActionError(e instanceof ApiError ? e.message : 'Не удалось загрузить базовые пресеты.');
+    } finally {
+      setSeedBusy(false);
+    }
+  };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget || deleteBusy) return;
@@ -449,19 +473,47 @@ export function PresetsPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() =>
-            tab === 'printers'
-              ? setPrinterModal({ open: true, item: null })
-              : setFilamentModal({ open: true, item: null })
-          }
-        >
-          <Plus size={14} />
-          {tab === 'printers' ? 'Добавить принтер' : 'Добавить филамент'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn"
+            disabled={seedBusy}
+            onClick={() => void handleSeedDefaults()}
+          >
+            <Layers size={14} />
+            {seedBusy ? 'Загрузка...' : 'Загрузить базовые пресеты'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() =>
+              tab === 'printers'
+                ? setPrinterModal({ open: true, item: null })
+                : setFilamentModal({ open: true, item: null })
+            }
+          >
+            <Plus size={14} />
+            {tab === 'printers' ? 'Добавить принтер' : 'Добавить филамент'}
+          </button>
+        </div>
       </div>
+
+      {seedNotice && (
+        <div
+          className="mx-4 mt-3 flex items-center justify-between gap-2 px-3 py-2 text-xs"
+          style={{
+            color: 'var(--text-primary)',
+            border: '1px solid var(--accent-primary)',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'var(--bg-panel)',
+          }}
+        >
+          <span className="num">{seedNotice}</span>
+          <button type="button" className="btn !h-7" onClick={() => setSeedNotice(null)}>
+            Скрыть
+          </button>
+        </div>
+      )}
 
       {(loadError || actionError) && (
         <div
@@ -488,11 +540,20 @@ export function PresetsPage() {
           </div>
         ) : tab === 'printers' ? (
           printers.length === 0 ? (
-            <div className="panel flex h-44 flex-col items-center justify-center gap-2 p-6 text-center">
+            <div className="panel flex h-44 flex-col items-center justify-center gap-2.5 p-6 text-center">
               <div className="text-xs font-medium">Список принтеров пуст</div>
               <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                 Добавьте хотя бы один 3D-принтер для расчёта стоимости печати.
               </div>
+              <button
+                type="button"
+                className="btn mt-1"
+                disabled={seedBusy}
+                onClick={() => void handleSeedDefaults()}
+              >
+                <Layers size={14} />
+                {seedBusy ? 'Загрузка...' : 'Загрузить базовые пресеты'}
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -582,11 +643,20 @@ export function PresetsPage() {
             </div>
           )
         ) : filaments.length === 0 ? (
-          <div className="panel flex h-44 flex-col items-center justify-center gap-2 p-6 text-center">
+          <div className="panel flex h-44 flex-col items-center justify-center gap-2.5 p-6 text-center">
             <div className="text-xs font-medium">Список филаментов пуст</div>
             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
               Добавьте хотя бы один филамент, чтобы рассчитывать расход и стоимость материала.
             </div>
+            <button
+              type="button"
+              className="btn mt-1"
+              disabled={seedBusy}
+              onClick={() => void handleSeedDefaults()}
+            >
+              <Layers size={14} />
+              {seedBusy ? 'Загрузка...' : 'Загрузить базовые пресеты'}
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

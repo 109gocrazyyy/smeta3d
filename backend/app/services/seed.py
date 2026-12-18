@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -241,6 +242,64 @@ ORDER_SEEDS = [
 assert all(item["model_preset_id"] in SAMPLE_MODEL_IDS for item in ORDER_SEEDS)
 
 
+async def seed_default_presets_for_user(
+    db: AsyncSession,
+    user_id: UUID,
+) -> tuple[int, int]:
+    """Идемпотентно добавляет стартовый набор принтеров и филаментов для пользователя.
+
+    Проверяет существующие записи по имени (`user_id` + `name`), чтобы не плодить дубликаты,
+    и сохраняет текущий флаг `is_default`, если пресет по умолчанию уже выбран.
+    Выполняет `flush()`, оставляя `commit()` на вызывающей стороне.
+    """
+    existing_printers_res = await db.execute(
+        select(PrinterPreset).where(PrinterPreset.user_id == user_id)
+    )
+    existing_printers = existing_printers_res.scalars().all()
+    existing_printer_names = {printer.name for printer in existing_printers}
+    has_default_printer = any(printer.is_default for printer in existing_printers)
+
+    printers_added = 0
+    for item in PRINTER_SEEDS:
+        if item["name"] not in existing_printer_names:
+            is_default = bool(item["is_default"]) and not has_default_printer
+            printer = PrinterPreset(
+                user_id=user_id,
+                **{**item, "is_default": is_default},
+            )
+            db.add(printer)
+            existing_printer_names.add(str(item["name"]))
+            if is_default:
+                has_default_printer = True
+            printers_added += 1
+
+    existing_filaments_res = await db.execute(
+        select(FilamentPreset).where(FilamentPreset.user_id == user_id)
+    )
+    existing_filaments = existing_filaments_res.scalars().all()
+    existing_filament_names = {filament.name for filament in existing_filaments}
+    has_default_filament = any(filament.is_default for filament in existing_filaments)
+
+    filaments_added = 0
+    for item in FILAMENT_SEEDS:
+        if item["name"] not in existing_filament_names:
+            is_default = bool(item["is_default"]) and not has_default_filament
+            filament = FilamentPreset(
+                user_id=user_id,
+                **{**item, "is_default": is_default},
+            )
+            db.add(filament)
+            existing_filament_names.add(str(item["name"]))
+            if is_default:
+                has_default_filament = True
+            filaments_added += 1
+
+    if printers_added or filaments_added:
+        await db.flush()
+
+    return printers_added, filaments_added
+
+
 async def seed_demo_data(db: AsyncSession) -> User:
     """Идемпотентно создаёт демо-пользователя, 4 принтера, 5 филаментов и 6 заказов."""
     result = await db.execute(select(User).where(User.email == DEMO_EMAIL))
@@ -257,7 +316,9 @@ async def seed_demo_data(db: AsyncSession) -> User:
         db.add(user)
         await db.flush()
 
-    # 1. Пресеты принтеров (проверка по user_id + name)
+    # 1–2. Базовые пресеты принтеров и филаментов (идемпотентно по user_id + name)
+    await seed_default_presets_for_user(db, user.id)
+
     existing_printers_res = await db.execute(
         select(PrinterPreset).where(PrinterPreset.user_id == user.id)
     )
@@ -265,27 +326,12 @@ async def seed_demo_data(db: AsyncSession) -> User:
         printer.name: printer for printer in existing_printers_res.scalars().all()
     }
 
-    for item in PRINTER_SEEDS:
-        if item["name"] not in printers_by_name:
-            printer = PrinterPreset(user_id=user.id, **item)
-            db.add(printer)
-            await db.flush()
-            printers_by_name[printer.name] = printer
-
-    # 2. Пресеты филаментов (проверка по user_id + name)
     existing_filaments_res = await db.execute(
         select(FilamentPreset).where(FilamentPreset.user_id == user.id)
     )
     filaments_by_name: dict[str, FilamentPreset] = {
         filament.name: filament for filament in existing_filaments_res.scalars().all()
     }
-
-    for item in FILAMENT_SEEDS:
-        if item["name"] not in filaments_by_name:
-            filament = FilamentPreset(user_id=user.id, **item)
-            db.add(filament)
-            await db.flush()
-            filaments_by_name[filament.name] = filament
 
     # 3. Тестовые заказы (проверка по уникальному public_slug)
     existing_orders_res = await db.execute(

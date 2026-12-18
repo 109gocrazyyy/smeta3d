@@ -1,9 +1,10 @@
-import { Download, FileText, Save, X } from 'lucide-react';
+import { Download, FileText, Layers, Save, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { CostBreakdown } from '../components/calculator/CostBreakdown';
 import { PrintAdvisorPanel } from '../components/calculator/PrintAdvisorPanel';
 import { SaveOrderModal } from '../components/calculator/SaveOrderModal';
 import { NumField } from '../components/ui/NumField';
+import { api, ApiError } from '../lib/api';
 import { exportQuoteCsv } from '../lib/exportCsv';
 import { exportQuotePdf } from '../lib/exportPdf';
 import { fmtGrams, fmtMoney, fmtNum } from '../lib/format';
@@ -91,10 +92,16 @@ export function CalculatorPage() {
   const [weightMode, setWeightMode] = useState<'volume' | 'weight'>('volume');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [exportErr, setExportErr] = useState<string | null>(null);
+  const [presetsChecked, setPresetsChecked] = useState(false);
+  const [seedBusy, setSeedBusy] = useState(false);
+  const [seedError, setSeedError] = useState<string | null>(null);
   const dragStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
-    void useCalculatorStore.getState().loadPresets();
+    void useCalculatorStore
+      .getState()
+      .loadPresets()
+      .finally(() => setPresetsChecked(true));
   }, []);
 
   // Новая модель из 3D-вьювера — возвращаемся к расчёту по объёму (ручной вес уже сброшен в сторе)
@@ -125,9 +132,25 @@ export function CalculatorPage() {
 
   const printer = s.printers.find((p) => p.id === s.printerId);
   const filament = s.filaments.find((f) => f.id === s.filamentId);
+  const missingPresets =
+    presetsChecked && !s.presetsLoading && !s.presetsError && (s.printers.length === 0 || s.filaments.length === 0);
   const canSave = !!s.result && !s.calcError;
   const dim = s.dimensions;
   const hasDim = dim.x > 0 || dim.y > 0 || dim.z > 0;
+
+  const onSeedDefaults = async () => {
+    if (seedBusy) return;
+    setSeedBusy(true);
+    setSeedError(null);
+    try {
+      await api.presets.seedDefaults();
+      await useCalculatorStore.getState().loadPresets();
+    } catch (e) {
+      setSeedError(e instanceof ApiError ? e.message : 'Не удалось загрузить стартовый набор.');
+    } finally {
+      setSeedBusy(false);
+    }
+  };
 
   const switchMode = (m: 'volume' | 'weight') => {
     setWeightMode(m);
@@ -224,6 +247,38 @@ export function CalculatorPage() {
           <div className="mb-2 text-xs" style={{ color: 'var(--status-error)' }}>
             {s.presetsError}{' '}
             <button type="button" className="cursor-pointer underline" onClick={() => void s.loadPresets()}>Повторить</button>
+          </div>
+        )}
+        {missingPresets && (
+          <div
+            className="mb-3 flex flex-col gap-2 px-2.5 py-2"
+            style={{
+              backgroundColor: 'var(--bg-input)',
+              border: '1px solid var(--status-warning)',
+              borderRadius: 'var(--radius-sm)',
+            }}
+          >
+            <div className="text-xs leading-snug" style={{ color: 'var(--text-primary)' }}>
+              {s.printers.length === 0 && s.filaments.length === 0
+                ? 'У вас пока нет принтеров и филаментов для расчёта.'
+                : s.printers.length === 0
+                  ? 'У вас пока нет ни одного принтера для расчёта.'
+                  : 'У вас пока нет ни одного филамента для расчёта.'}
+            </div>
+            {seedError && (
+              <div className="text-[11px]" style={{ color: 'var(--status-error)' }}>
+                {seedError}
+              </div>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary !h-7 w-full text-xs"
+              disabled={seedBusy}
+              onClick={() => void onSeedDefaults()}
+            >
+              <Layers size={13} />
+              {seedBusy ? 'Загрузка...' : 'Загрузить стартовый набор'}
+            </button>
           </div>
         )}
         <div className="flex flex-col gap-3">
