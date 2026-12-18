@@ -1,9 +1,12 @@
-import { Save } from 'lucide-react';
+import { Download, FileText, Save } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { CostBreakdown } from '../components/calculator/CostBreakdown';
 import { SaveOrderModal } from '../components/calculator/SaveOrderModal';
 import { NumField } from '../components/ui/NumField';
+import { exportQuoteCsv } from '../lib/exportCsv';
+import { exportQuotePdf } from '../lib/exportPdf';
 import { fmtGrams, fmtNum, fmtMoney } from '../lib/format';
+import { useAuthStore } from '../store/useAuthStore';
 import { buildCalcRequest, useCalculatorStore, type PrintParams } from '../store/useCalculatorStore';
 
 // three.js грузится отдельным чанком, чтобы не утяжелять основной бандл
@@ -74,8 +77,11 @@ function ParamRow({ label, field, min, max, step, suffix, integer, slider }: Sli
 
 export function CalculatorPage() {
   const s = useCalculatorStore();
+  const studioName = useAuthStore((u) => u.user?.studio_name ?? 'Смета3D');
   const [saveOpen, setSaveOpen] = useState(false);
   const [weightMode, setWeightMode] = useState<'volume' | 'weight'>('volume');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [exportErr, setExportErr] = useState<string | null>(null);
 
   useEffect(() => {
     void useCalculatorStore.getState().loadPresets();
@@ -108,6 +114,35 @@ export function CalculatorPage() {
     // Ручной вес имеет приоритет на бэкенде, поэтому объём модели не теряем —
     // при возврате к режиму «По объёму» расчёт сразу вернётся к данным из вьювера.
     if (m === 'volume') s.setGeometry({ manualWeightG: null });
+  };
+
+  const onExportCsv = () => {
+    if (!s.result) return;
+    setExportErr(null);
+    exportQuoteCsv({
+      studioName,
+      modelFilename: s.filename.trim() || 'model.stl',
+      dimensions: hasDim ? dim : null,
+      snapshot: s.result.calculation_snapshot,
+    });
+  };
+
+  const onExportPdf = async () => {
+    if (!s.result || pdfBusy) return;
+    setPdfBusy(true);
+    setExportErr(null);
+    try {
+      await exportQuotePdf({
+        studioName,
+        modelFilename: s.filename.trim() || 'model.stl',
+        dimensions: hasDim ? dim : null,
+        snapshot: s.result.calculation_snapshot,
+      });
+    } catch {
+      setExportErr('Не удалось сформировать PDF.');
+    } finally {
+      setPdfBusy(false);
+    }
   };
 
   return (
@@ -233,7 +268,22 @@ export function CalculatorPage() {
           )}
         </div>
 
-        <div className="sticky bottom-0 p-3" style={{ backgroundColor: 'var(--bg-panel)', borderTop: '1px solid var(--border-default)' }}>
+        <div className="sticky bottom-0 flex flex-col gap-2 p-3" style={{ backgroundColor: 'var(--bg-panel)', borderTop: '1px solid var(--border-default)' }}>
+          {exportErr && (
+            <div className="px-2 py-1 text-xs" style={{ color: 'var(--status-error)', border: '1px solid var(--status-error)', borderRadius: 'var(--radius-sm)' }}>
+              {exportErr}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className="btn" disabled={!canSave || pdfBusy} onClick={() => void onExportPdf()}>
+              <FileText size={14} />
+              {pdfBusy ? 'PDF...' : 'Экспорт PDF'}
+            </button>
+            <button type="button" className="btn" disabled={!canSave} onClick={onExportCsv}>
+              <Download size={14} />
+              Экспорт CSV
+            </button>
+          </div>
           <button type="button" className="btn btn-primary w-full" disabled={!canSave} onClick={() => setSaveOpen(true)}>
             <Save size={14} />
             Сохранить заказ

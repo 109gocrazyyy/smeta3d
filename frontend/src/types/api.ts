@@ -33,6 +33,20 @@ export interface AuthResponse {
 }
 
 // --- presets ---
+export interface PrinterPresetCreate {
+  name: string;
+  power_watts: number;
+  purchase_price: number;
+  lifespan_hours: number;
+  nozzle_diameter: number;
+  build_x: number;
+  build_y: number;
+  build_z: number;
+  is_default: boolean;
+}
+
+export type PrinterPresetUpdate = Partial<PrinterPresetCreate>;
+
 export interface PrinterPresetResponse {
   id: string;
   user_id: string;
@@ -46,6 +60,17 @@ export interface PrinterPresetResponse {
   build_z: number;
   is_default: boolean;
 }
+
+export interface FilamentPresetCreate {
+  name: string;
+  material_type: MaterialType;
+  density_g_cm3: number;
+  price_per_kg: number;
+  color_hex: string;
+  is_default: boolean;
+}
+
+export type FilamentPresetUpdate = Partial<FilamentPresetCreate>;
 
 export interface FilamentPresetResponse {
   id: string;
@@ -115,6 +140,19 @@ export interface OrderCreateRequest {
   calculation: QuoteCalculateRequest;
 }
 
+export interface OrderUpdateRequest {
+  status?: OrderStatus;
+  client_name?: string;
+  client_contact?: string;
+  model_filename?: string;
+  notes?: string;
+}
+
+export interface OrderListParams {
+  status?: OrderStatus;
+  search?: string;
+}
+
 export interface OrderResponse {
   id: string;
   user_id: string;
@@ -130,4 +168,33 @@ export interface OrderResponse {
   notes: string;
   created_at: string;
   updated_at: string;
+}
+
+// --- analytics ---
+export interface StatusBreakdownItem {
+  status: OrderStatus;
+  count: number;
+  revenue: number;
+  profit: number;
+}
+
+export interface MaterialUsageItem {
+  material_type: string;
+  total_weight_g: number;
+  total_weight_kg: number;
+  orders_count: number;
+  total_material_cost: number;
+}
+
+export interface AnalyticsSummaryResponse {
+  total_orders: number;
+  active_orders: number;
+  completed_orders: number;
+  cancelled_orders: number;
+  total_revenue: number;
+  total_cost: number;
+  total_profit: number;
+  average_margin_percent: number;
+  orders_by_status: StatusBreakdownItem[];
+  material_usage: MaterialUsageItem[];
 }

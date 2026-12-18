@@ -1,9 +1,12 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 import { AuthPage } from './pages/AuthPage';
 import { CalculatorPage } from './pages/CalculatorPage';
-import { AnalyticsPage, OrdersPage, PresetsPage, PublicQuotePage } from './pages/StubPages';
+import { OrdersPage } from './pages/OrdersPage';
+import { PresetsPage } from './pages/PresetsPage';
+import { PublicQuotePage } from './pages/PublicQuotePage';
 
 export function App() {
   return (
