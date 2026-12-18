@@ -25,6 +25,7 @@ from app.schemas.presets import (
     PrinterPresetUpdate,
 )
 from app.schemas.quotes import (
+    PublicQuoteConfirmRequest,
     PublicQuoteResponse,
     QuoteCalculateRequest,
     QuoteCalculateResponse,
@@ -49,6 +50,7 @@ __all__ = [
     "PrinterPresetCreate",
     "PrinterPresetResponse",
     "PrinterPresetUpdate",
+    "PublicQuoteConfirmRequest",
     "PublicQuoteResponse",
     "QuoteCalculateRequest",
     "QuoteCalculateResponse",

@@ -1,7 +1,9 @@
+import gzip
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +25,9 @@ router = APIRouter(prefix="/orders", tags=["CRM заказов"])
 
 SLUG_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 SLUG_LENGTH = 10
+
+MAX_MODEL_BYTES = 10 * 1024 * 1024
+ALLOWED_MODEL_FORMATS = {".stl": "stl", ".3mf": "3mf"}
 
 
 async def generate_unique_public_slug(db: AsyncSession) -> str:
@@ -124,6 +129,7 @@ async def create_order(
         profit=pricing.profit,
         calculation_snapshot=pricing.calculation_snapshot,
         notes=payload.notes,
+        model_preset_id=payload.model_preset_id,
     )
     db.add(order)
     await db.commit()
@@ -256,6 +262,66 @@ async def update_order_status(
         )
 
     order.status = payload.status
+    await db.commit()
+    await db.refresh(order)
+    return OrderResponse.model_validate(order)
+
+
+@router.post(
+    "/{order_id}/model",
+    response_model=OrderResponse,
+    summary="Прикрепить 3D-модель (.stl / .3mf, до 10 МБ) к заказу — хранится в PostgreSQL в gzip",
+)
+async def upload_order_model(
+    order_id: UUID,
+    file: UploadFile = File(..., description="Файл модели .stl или .3mf"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> OrderResponse:
+    result = await db.execute(
+        select(Order).where(
+            Order.id == order_id,
+            Order.user_id == current_user.id,
+        )
+    )
+    order = result.scalar_one_or_none()
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Заказ не найден.",
+        )
+
+    filename = (file.filename or "").strip().lower()
+    dot = filename.rfind(".")
+    model_format = ALLOWED_MODEL_FORMATS.get(filename[dot:] if dot >= 0 else "")
+    if model_format is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Неподдерживаемый формат. Допустимы файлы .stl и .3mf.",
+        )
+
+    # Читаем с запасом в 1 байт, чтобы отличить файл ровно 10 МБ от превышения лимита.
+    raw = await file.read(MAX_MODEL_BYTES + 1)
+    if len(raw) > MAX_MODEL_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Файл модели слишком большой (максимум 10 МБ).",
+        )
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Файл модели пуст.",
+        )
+    if model_format == "3mf" and not raw.startswith(b"PK"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Файл не является корректным 3MF-архивом.",
+        )
+
+    order.model_blob_gz = await run_in_threadpool(gzip.compress, raw, 6)
+    order.model_format = model_format
+    # Загруженный файл заменяет встроенную демо-модель.
+    order.model_preset_id = None
     await db.commit()
     await db.refresh(order)
     return OrderResponse.model_validate(order)

@@ -106,9 +106,13 @@ FILAMENT_SEEDS = [
     },
 ]
 
+# Допустимые ID встроенных моделей — ровно как в frontend/src/lib/sampleModels.ts (SampleModelId).
+SAMPLE_MODEL_IDS = ("bracket", "enclosure", "gear", "shroud")
+
 ORDER_SEEDS = [
     {
         "public_slug": "sm3d01corp",
+        "model_preset_id": "enclosure",
         "client_name": "ООО «ТехноПрибор»",
         "client_contact": "+7 (999) 412-33-10 / zakup@tehnopribor.ru",
         "model_filename": "enclosure_controller_v4.stl",
@@ -129,6 +133,7 @@ ORDER_SEEDS = [
     },
     {
         "public_slug": "sm3d02gear",
+        "model_preset_id": "gear",
         "client_name": "Алексей Морозов",
         "client_contact": "@a_morozov_cnc",
         "model_filename": "planetary_gearbox_housing.3mf",
@@ -149,6 +154,7 @@ ORDER_SEEDS = [
     },
     {
         "public_slug": "sm3d03dmp4",
+        "model_preset_id": "shroud",
         "client_name": "ДронЛаб Инжиниринг",
         "client_contact": "orders@dronelab.ru",
         "model_filename": "fpv_camera_bumper_tpu.stl",
@@ -169,6 +175,7 @@ ORDER_SEEDS = [
     },
     {
         "public_slug": "sm3d04arch",
+        "model_preset_id": "enclosure",
         "client_name": "АрхБюро «Линия»",
         "client_contact": "+7 (495) 802-19-44",
         "model_filename": "residential_quarter_maquette.3mf",
@@ -189,6 +196,7 @@ ORDER_SEEDS = [
     },
     {
         "public_slug": "sm3d05auto",
+        "model_preset_id": "bracket",
         "client_name": "Сергей Волков",
         "client_contact": "+7 (916) 231-78-90",
         "model_filename": "mirror_mount_bracket_asa.stl",
@@ -209,6 +217,7 @@ ORDER_SEEDS = [
     },
     {
         "public_slug": "sm3d06cncl",
+        "model_preset_id": "bracket",
         "client_name": "ИП Соколов Д.А.",
         "client_contact": "sokolov.design@yandex.ru",
         "model_filename": "promo_stand_holder.stl",
@@ -228,6 +237,8 @@ ORDER_SEEDS = [
         },
     },
 ]
+
+assert all(item["model_preset_id"] in SAMPLE_MODEL_IDS for item in ORDER_SEEDS)
 
 
 async def seed_demo_data(db: AsyncSession) -> User:
@@ -277,14 +288,20 @@ async def seed_demo_data(db: AsyncSession) -> User:
             filaments_by_name[filament.name] = filament
 
     # 3. Тестовые заказы (проверка по уникальному public_slug)
-    existing_slugs_res = await db.execute(
-        select(Order.public_slug).where(Order.user_id == user.id)
+    existing_orders_res = await db.execute(
+        select(Order).where(Order.user_id == user.id)
     )
-    existing_slugs = set(existing_slugs_res.scalars().all())
+    existing_orders = {order.public_slug: order for order in existing_orders_res.scalars().all()}
+    existing_slugs = set(existing_orders)
 
     now = datetime.now(UTC)
     for item in ORDER_SEEDS:
         if item["public_slug"] in existing_slugs:
+            # Бэкфилл: демо-заказам из прошлых версий сида проставляем встроенную 3D-модель
+            # (ID из frontend/src/lib/sampleModels.ts), если у них ещё нет ни пресета, ни blob.
+            existing = existing_orders[item["public_slug"]]
+            if existing.model_preset_id is None and not existing.has_3d_model:
+                existing.model_preset_id = item["model_preset_id"]
             continue
 
         printer = printers_by_name[item["printer_name"]]
@@ -321,6 +338,7 @@ async def seed_demo_data(db: AsyncSession) -> User:
             profit=pricing.profit,
             calculation_snapshot=pricing.calculation_snapshot,
             notes=item["notes"],
+            model_preset_id=item["model_preset_id"],
             created_at=created_at,
             updated_at=created_at,
         )

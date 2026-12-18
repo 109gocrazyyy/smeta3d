@@ -21,6 +21,7 @@ app.add_middleware(
     allow_credentials="*" not in cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Model-Format"],
 )
 
 

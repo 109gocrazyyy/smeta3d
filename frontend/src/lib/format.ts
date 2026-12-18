@@ -39,7 +39,7 @@ export function fmtDateTime(iso: string | Date): string {
   return Number.isNaN(d.getTime()) ? '—' : dateTimeFmt.format(d);
 }
 
-export const ORDER_STATUSES: readonly OrderStatus[] = ['new', 'printing', 'done', 'delivered', 'cancelled'];
+export const ORDER_STATUSES: readonly OrderStatus[] = ['new', 'approved', 'printing', 'done', 'delivered', 'cancelled'];
 
 export const ORDER_STATUS_META: Record<OrderStatus, { label: string; color: string; bg: string; border: string }> = {
   new: {
@@ -47,6 +47,12 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; color: stri
     color: '#60A5FA',
     bg: 'rgba(59, 130, 246, 0.12)',
     border: 'rgba(59, 130, 246, 0.35)',
+  },
+  approved: {
+    label: 'Согласован',
+    color: '#14B8A6',
+    bg: 'rgba(20, 184, 166, 0.12)',
+    border: 'rgba(20, 184, 166, 0.35)',
   },
   printing: {
     label: 'В печати',

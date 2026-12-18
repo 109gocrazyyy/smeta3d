@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.order import OrderStatus
 
@@ -129,3 +129,22 @@ class PublicQuoteResponse(BaseModel):
     notes: str
     created_at: datetime
     calculation_snapshot: dict[str, Any]
+    has_3d_model: bool = False
+    model_preset_id: str | None = None
+    model_format: str | None = None
+    client_confirmed_at: datetime | None = None
+    client_comment: str | None = None
+
+
+class PublicQuoteConfirmRequest(BaseModel):
+    """Подтверждение сметы клиентом (необязательный комментарий)."""
+
+    client_comment: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("client_comment")
+    @classmethod
+    def clean_comment(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None

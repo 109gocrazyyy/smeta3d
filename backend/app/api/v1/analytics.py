@@ -54,7 +54,7 @@ async def get_analytics_summary(
             cancelled_orders += 1
             continue
 
-        if order.status in (OrderStatus.NEW, OrderStatus.PRINTING):
+        if order.status in (OrderStatus.NEW, OrderStatus.APPROVED, OrderStatus.PRINTING):
             active_orders += 1
         elif order.status in (OrderStatus.DONE, OrderStatus.DELIVERED):
             completed_orders += 1

@@ -266,6 +266,45 @@ function OrderDetailsDrawer({
             </section>
           )}
 
+          {/* Подтверждение клиентом и 3D-модель */}
+          {(order.client_confirmed_at || order.has_3d_model || order.model_preset_id) && (
+            <section style={{ borderBottom: '1px solid var(--border-default)' }}>
+              <div className="section-title">Клиент и 3D-модель</div>
+              <div className="px-4 py-2.5">
+                {order.client_confirmed_at && (
+                  <div
+                    className="mb-2 px-2.5 py-2 text-xs"
+                    style={{
+                      backgroundColor: ORDER_STATUS_META.approved.bg,
+                      border: `1px solid ${ORDER_STATUS_META.approved.border}`,
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                  >
+                    <div className="font-medium" style={{ color: ORDER_STATUS_META.approved.color }}>
+                      Подтверждён клиентом
+                    </div>
+                    <div className="num mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                      {fmtDateTime(order.client_confirmed_at)}
+                    </div>
+                    {order.client_comment && (
+                      <div className="mt-1.5 whitespace-pre-wrap break-words">{order.client_comment}</div>
+                    )}
+                  </div>
+                )}
+                {(order.has_3d_model || order.model_preset_id) && (
+                  <DetailRow
+                    label="3D-модель на смете"
+                    value={
+                      order.has_3d_model
+                        ? `Файл .${order.model_format ?? 'stl'}`
+                        : `Встроенная: ${order.model_preset_id}`
+                    }
+                  />
+                )}
+              </div>
+            </section>
+          )}
+
           {/* Публичная ссылка */}
           <section className="px-4 py-3">
             <div className="label">Публичная смета</div>

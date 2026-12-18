@@ -1,7 +1,7 @@
 // Типы 1-в-1 с Pydantic-схемами бэкенда (backend/app/schemas/*).
 
 export type MaterialType = 'PLA' | 'PETG' | 'ABS' | 'TPU' | 'ASA' | 'PA';
-export type OrderStatus = 'new' | 'printing' | 'done' | 'delivered' | 'cancelled';
+export type OrderStatus = 'new' | 'approved' | 'printing' | 'done' | 'delivered' | 'cancelled';
 
 // --- auth ---
 export interface UserRegisterRequest {
@@ -133,6 +133,15 @@ export interface PublicQuoteResponse {
   notes: string;
   created_at: string;
   calculation_snapshot: Record<string, unknown>;
+  has_3d_model: boolean;
+  model_preset_id: string | null;
+  model_format: string | null;
+  client_confirmed_at: string | null;
+  client_comment: string | null;
+}
+
+export interface PublicQuoteConfirmRequest {
+  client_comment?: string | null;
 }
 
 // --- orders ---
@@ -141,6 +150,7 @@ export interface OrderCreateRequest {
   client_contact?: string;
   model_filename?: string;
   notes?: string;
+  model_preset_id?: string | null;
   calculation: QuoteCalculateRequest;
 }
 
@@ -170,6 +180,11 @@ export interface OrderResponse {
   profit: number;
   calculation_snapshot: Record<string, unknown>;
   notes: string;
+  model_preset_id: string | null;
+  model_format: string | null;
+  has_3d_model: boolean;
+  client_confirmed_at: string | null;
+  client_comment: string | null;
   created_at: string;
   updated_at: string;
 }

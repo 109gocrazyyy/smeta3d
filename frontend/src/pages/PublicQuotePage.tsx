@@ -1,10 +1,11 @@
-import { AlertTriangle, FileText, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, FileText, RefreshCw } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
 import { exportQuotePdf } from '../lib/exportPdf';
 import {
   fmtDate,
+  fmtDateTime,
   fmtGrams,
   fmtHours,
   fmtMoney,
@@ -14,6 +15,26 @@ import {
 } from '../lib/format';
 import { parseSnapshot } from '../lib/snapshot';
 import type { PublicQuoteResponse } from '../types/api';
+
+// three.js грузится отдельным чанком только если у сметы есть 3D-модель
+const PublicModelViewer = lazy(() =>
+  import('../components/viewer/PublicModelViewer').then((m) => ({ default: m.PublicModelViewer })),
+);
+
+const VIEWER_SIZE = 'h-[320px] lg:h-[560px]';
+
+function ViewerFallback() {
+  return (
+    <div
+      className={`grid-bg flex w-full items-center justify-center ${VIEWER_SIZE}`}
+      style={{ borderBottom: '1px solid var(--border-default)' }}
+    >
+      <div className="panel num px-3 py-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+        Инициализация 3D...
+      </div>
+    </div>
+  );
+}
 
 function SpecCell({ label, value, swatch }: { label: string; value: string; swatch?: string | null }) {
   return (
@@ -44,6 +65,9 @@ export function PublicQuotePage() {
   const [error, setError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [comment, setComment] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const loadQuote = useCallback(
     async (signal?: AbortSignal) => {
@@ -101,6 +125,22 @@ export function PublicQuotePage() {
     }
   };
 
+  const handleConfirm = async () => {
+    if (!quote || confirmBusy) return;
+    setConfirmBusy(true);
+    setConfirmError(null);
+    try {
+      const updated = await api.quotes.confirmPublic(quote.public_slug, {
+        client_comment: comment.trim() || null,
+      });
+      setQuote(updated);
+    } catch (e) {
+      setConfirmError(e instanceof ApiError ? e.message : 'Не удалось подтвердить заказ. Попробуйте ещё раз.');
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden" style={{ backgroundColor: 'var(--bg-base)' }}>
       {/* Верхняя полоса */}
@@ -108,7 +148,7 @@ export function PublicQuotePage() {
         className="w-full"
         style={{ backgroundColor: 'var(--bg-panel)', borderBottom: '1px solid var(--border-default)' }}
       >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-baseline gap-2.5">
             <span className="num text-[13px] font-semibold tracking-tight" style={{ color: 'var(--accent-primary)' }}>
               СМЕТА3D
@@ -127,7 +167,7 @@ export function PublicQuotePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
         {loading ? (
           <div className="panel num flex h-48 items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
             ЗАГРУЗКА СМЕТЫ...
@@ -166,10 +206,41 @@ export function PublicQuotePage() {
         ) : quote ? (
           (() => {
             const s = parseSnapshot(quote.calculation_snapshot);
-            const statusMeta = ORDER_STATUS_META[quote.status];
+            const statusMeta = ORDER_STATUS_META[quote.status] ?? ORDER_STATUS_META.new;
             const unitPrice = s.totals.unitPrice || quote.total_price / s.inputs.quantity;
+            const has3d = !!quote.model_preset_id || quote.has_3d_model;
+            const canConfirm =
+              !quote.client_confirmed_at && (quote.status === 'new' || quote.status === 'approved');
             return (
               <div className="flex flex-col gap-4">
+                <div
+                  className={
+                    has3d
+                      ? 'grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]'
+                      : 'mx-auto flex w-full max-w-3xl flex-col gap-4'
+                  }
+                >
+                  {/* 3D-просмотр детали (скрывается, если у заказа нет модели) */}
+                  {has3d && (
+                    <section className="panel overflow-hidden lg:sticky lg:top-4">
+                      <Suspense fallback={<ViewerFallback />}>
+                        <PublicModelViewer
+                          slug={quote.public_slug}
+                          presetId={quote.model_preset_id}
+                          hasModel={quote.has_3d_model}
+                          modelFormat={quote.model_format}
+                          colorHex={s.filament.colorHex}
+                          materialType={s.filament.materialType}
+                          className={VIEWER_SIZE}
+                        />
+                      </Suspense>
+                      <div className="num truncate px-3 py-2 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                        {quote.model_filename} · вращайте, масштабируйте колесом / щипком
+                      </div>
+                    </section>
+                  )}
+
+                  <div className="flex min-w-0 flex-col gap-4">
                 {/* Заголовок КП */}
                 <section className="panel overflow-hidden">
                   <div
@@ -207,7 +278,7 @@ export function PublicQuotePage() {
 
                   {/* Сетка параметров модели и печати */}
                   <div
-                    className="grid grid-cols-1 gap-px sm:grid-cols-2 lg:grid-cols-3"
+                    className={`grid grid-cols-1 gap-px sm:grid-cols-2 ${has3d ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}
                     style={{ backgroundColor: 'var(--border-default)' }}
                   >
                     <SpecCell label="Файл модели" value={quote.model_filename} />
@@ -254,7 +325,7 @@ export function PublicQuotePage() {
                 {/* Заметка к заказу */}
                 {quote.notes.trim() && (
                   <section className="panel overflow-hidden">
-                    <div className="section-title">Комментарий к заказу</div>
+                    <div className="section-title">Примечание к заказу</div>
                     <div className="whitespace-pre-wrap px-4 py-3 text-xs leading-relaxed">{quote.notes}</div>
                   </section>
                 )}
@@ -298,6 +369,95 @@ export function PublicQuotePage() {
                     </div>
                   </div>
                 </section>
+
+                {/* Подтверждение заказа */}
+                {quote.client_confirmed_at ? (
+                  <section
+                    className="overflow-hidden"
+                    style={{
+                      backgroundColor: 'rgba(34, 197, 94, 0.08)',
+                      border: '1px solid rgba(34, 197, 94, 0.45)',
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                  >
+                    <div className="flex items-start gap-3 p-4">
+                      <CheckCircle2 size={20} className="mt-0.5 shrink-0" style={{ color: 'var(--status-ok)' }} />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold" style={{ color: 'var(--status-ok)' }}>
+                          Заказ подтверждён клиентом
+                        </div>
+                        <div className="num mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                          {fmtDateTime(quote.client_confirmed_at)}
+                        </div>
+                        {quote.client_comment && (
+                          <div className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed">
+                            <span style={{ color: 'var(--text-secondary)' }}>Комментарий: </span>
+                            {quote.client_comment}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                ) : (
+                  canConfirm && (
+                    <section
+                      className="overflow-hidden"
+                      style={{
+                        backgroundColor: 'var(--bg-panel)',
+                        border: '1px solid var(--accent-primary)',
+                        borderRadius: 'var(--radius-sm)',
+                      }}
+                    >
+                      <div className="section-title" style={{ color: 'var(--accent-primary)' }}>
+                        Подтверждение заказа
+                      </div>
+                      <div className="flex flex-col gap-3 p-4">
+                        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                          Проверьте деталь и стоимость. Если всё устраивает, подтвердите заказ — студия получит
+                          уведомление и приступит к печати.
+                        </p>
+                        <div>
+                          <label className="label" htmlFor="client-comment">
+                            Комментарий к заказу (пожелания по цвету/доставке)
+                          </label>
+                          <textarea
+                            id="client-comment"
+                            className="field"
+                            rows={3}
+                            maxLength={2000}
+                            placeholder="Необязательно"
+                            value={comment}
+                            disabled={confirmBusy}
+                            onChange={(e) => setComment(e.target.value)}
+                          />
+                        </div>
+                        {confirmError && (
+                          <div
+                            className="px-2 py-1.5 text-xs"
+                            style={{
+                              color: 'var(--status-error)',
+                              border: '1px solid var(--status-error)',
+                              borderRadius: 'var(--radius-sm)',
+                            }}
+                          >
+                            {confirmError}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-primary w-full !py-2.5 text-sm"
+                          disabled={confirmBusy}
+                          onClick={() => void handleConfirm()}
+                        >
+                          <CheckCircle2 size={16} />
+                          {confirmBusy ? 'Подтверждение...' : 'Подтвердить заказ'}
+                        </button>
+                      </div>
+                    </section>
+                  )
+                )}
+                  </div>
+                </div>
 
                 <footer className="num text-center text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                   Сформировано в Смета3D · {quote.studio_name}

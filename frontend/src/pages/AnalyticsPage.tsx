@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { RoiSection } from '../components/analytics/RoiSection';
 import { api, ApiError } from '../lib/api';
 import {
   fmtGrams,
@@ -382,6 +383,9 @@ export function AnalyticsPage() {
                 )}
               </section>
             </div>
+
+            {/* Окупаемость оборудования */}
+            <RoiSection />
           </div>
         ) : null}
       </div>

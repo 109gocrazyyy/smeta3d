@@ -21,6 +21,8 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+const MAX_MODEL_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 export function SaveOrderModal({ onClose }: { onClose: () => void }) {
   const [clientName, setClientName] = useState('');
   const [contact, setContact] = useState('');
@@ -29,6 +31,7 @@ export function SaveOrderModal({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [warning, setWarning] = useState<string | null>(null);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,8 +49,27 @@ export function SaveOrderModal({ onClose }: { onClose: () => void }) {
         client_contact: contact.trim(),
         model_filename: state.filename.trim() || 'model.stl',
         notes: notes.trim(),
+        model_preset_id: state.activeFile ? null : state.activePresetModelId,
         calculation,
       });
+
+      // Пользовательский файл прикрепляем отдельным запросом; сбой не отменяет уже сохранённый заказ.
+      const file = state.activeFile;
+      if (file) {
+        if (file.size > MAX_MODEL_UPLOAD_BYTES) {
+          setWarning('Заказ сохранён, но 3D-модель не прикреплена: файл больше 10 МБ.');
+        } else {
+          try {
+            await api.orders.uploadModel(order.id, file);
+          } catch (uploadErr) {
+            setWarning(
+              `Заказ сохранён, но 3D-модель не загрузилась: ${
+                uploadErr instanceof ApiError ? uploadErr.message : 'ошибка сети'
+              }`,
+            );
+          }
+        }
+      }
       setLink(`${window.location.origin}/q/${order.public_slug}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Не удалось сохранить заказ.');
@@ -70,6 +92,11 @@ export function SaveOrderModal({ onClose }: { onClose: () => void }) {
         <div className="mb-2 text-xs" style={{ color: 'var(--status-ok)' }}>
           Заказ создан. Публичная ссылка на смету:
         </div>
+        {warning && (
+          <div className="mb-2 px-2 py-1.5 text-xs" style={{ color: 'var(--status-warning)', border: '1px solid var(--status-warning)', borderRadius: 'var(--radius-sm)' }}>
+            {warning}
+          </div>
+        )}
         <div className="flex gap-2">
           <input readOnly className="field num" value={link} onFocus={(e) => e.currentTarget.select()} />
           <button type="button" className="btn shrink-0" onClick={onCopy}>

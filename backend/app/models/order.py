@@ -3,9 +3,9 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import DateTime, Enum as SAEnum, Float, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, Enum as SAEnum, Float, ForeignKey, LargeBinary, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.models.base import Base
 
@@ -17,6 +17,7 @@ class OrderStatus(str, enum.Enum):
     """Статусы заказа в CRM."""
 
     NEW = "new"
+    APPROVED = "approved"
     PRINTING = "printing"
     DONE = "done"
     DELIVERED = "delivered"
@@ -81,6 +82,25 @@ class Order(Base):
         default="",
         server_default="",
     )
+    model_preset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model_format: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # gzip-сжатые байты .stl/.3mf. Колонка deferred: тяжёлый blob не читается
+    # в списках, публичной смете и подтверждении — только в GET .../model.
+    model_blob_gz: Mapped[bytes | None] = mapped_column(
+        LargeBinary,
+        nullable=True,
+        deferred=True,
+    )
+    # Вычисляется на стороне SQL, без передачи blob.
+    has_3d_model: Mapped[bool] = column_property(
+        model_blob_gz.is_not(None),
+        deferred=False,
+    )
+    client_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    client_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

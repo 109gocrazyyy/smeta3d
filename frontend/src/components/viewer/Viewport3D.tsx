@@ -118,6 +118,7 @@ export function Viewport3D() {
   const quantity = useCalculatorStore((s) => s.quantity);
   const applyMesh = useCalculatorStore((s) => s.applyMesh);
   const setGeometry = useCalculatorStore((s) => s.setGeometry);
+  const setActiveModelSource = useCalculatorStore((s) => s.setActiveModelSource);
   const pendingFile = useCalculatorStore((s) => s.pendingFile);
   const pendingPresetModelId = useCalculatorStore((s) => s.pendingPresetModelId);
   const setPendingFile = useCalculatorStore((s) => s.setPendingFile);
@@ -347,6 +348,7 @@ export function Viewport3D() {
           return;
         }
         acceptModel(loaded);
+        setActiveModelSource({ file, presetId: null });
       } catch (e) {
         if (token !== loadTokenRef.current) return;
         setError(e instanceof ModelLoadError ? e.message : 'Не удалось загрузить модель.');
@@ -354,7 +356,7 @@ export function Viewport3D() {
         if (token === loadTokenRef.current) setLoading(false);
       }
     },
-    [acceptModel],
+    [acceptModel, setActiveModelSource],
   );
 
   const loadTestPart = () => {
@@ -362,6 +364,7 @@ export function Viewport3D() {
     setLoading(false);
     try {
       acceptModel(createTestPart());
+      setActiveModelSource({ file: null, presetId: null });
     } catch {
       setError('Не удалось построить тестовую деталь.');
     }
@@ -383,12 +386,15 @@ export function Viewport3D() {
       setLoading(false);
       try {
         const built = buildSampleModel(id);
-        if (built) acceptModel(built);
+        if (built) {
+          acceptModel(built);
+          setActiveModelSource({ file: null, presetId: id });
+        }
       } catch {
         setError('Не удалось построить выбранную модель.');
       }
     }
-  }, [pendingFile, pendingPresetModelId, setPendingFile, setPendingPresetModelId, loadFile, acceptModel]);
+  }, [pendingFile, pendingPresetModelId, setPendingFile, setPendingPresetModelId, loadFile, acceptModel, setActiveModelSource]);
 
   // --- Drag-and-Drop ---
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');

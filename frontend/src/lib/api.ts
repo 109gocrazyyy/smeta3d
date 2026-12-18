@@ -13,6 +13,7 @@ import type {
   PrinterPresetCreate,
   PrinterPresetResponse,
   PrinterPresetUpdate,
+  PublicQuoteConfirmRequest,
   PublicQuoteResponse,
   PublicStatsResponse,
   QuoteCalculateRequest,
@@ -68,14 +69,15 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const token = getToken();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       signal,
     });
   } catch (err) {
@@ -135,6 +137,12 @@ export const api = {
       request<QuoteCalculateResponse>('/quotes/calculate', { method: 'POST', body, signal }),
     publicBySlug: (slug: string, signal?: AbortSignal) =>
       request<PublicQuoteResponse>(`/quotes/public/${encodeURIComponent(slug)}`, { auth: false, signal }),
+    confirmPublic: (slug: string, body: PublicQuoteConfirmRequest = {}) =>
+      request<PublicQuoteResponse>(`/quotes/public/${encodeURIComponent(slug)}/confirm`, {
+        method: 'POST',
+        body,
+        auth: false,
+      }),
   },
   orders: {
     list: (params?: OrderListParams, signal?: AbortSignal) => {
@@ -146,6 +154,14 @@ export const api = {
     },
     get: (id: string) => request<OrderResponse>(`/orders/${encodeURIComponent(id)}`),
     create: (body: OrderCreateRequest) => request<OrderResponse>('/orders', { method: 'POST', body }),
+    uploadModel: (id: string, file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      return request<OrderResponse>(`/orders/${encodeURIComponent(id)}/model`, {
+        method: 'POST',
+        body: form,
+      });
+    },
     update: (id: string, body: OrderUpdateRequest) =>
       request<OrderResponse>(`/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
     updateStatus: (id: string, status: OrderStatus) =>
