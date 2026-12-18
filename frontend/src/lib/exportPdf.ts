@@ -189,6 +189,19 @@ export async function exportQuotePdf(opts: QuotePdfOptions): Promise<void> {
               },
               { text: fmtMoney(s.breakdown.materialCost), fontSize: 9, alignment: 'right' },
             ],
+            ...(s.metrics.supportsWeightG > 0 || s.breakdown.supportsCost > 0
+              ? [
+                  [
+                    { text: `Поддержки (+${fmtGrams(s.metrics.supportsWeightG)})`, fontSize: 9 },
+                    {
+                      text: `Нависания ${fmtPercent(s.inputs.overhangPercent)}`,
+                      fontSize: 8.5,
+                      color: MUTED_TEXT,
+                    },
+                    { text: fmtMoney(s.breakdown.supportsCost), fontSize: 9, alignment: 'right' as const },
+                  ],
+                ]
+              : []),
             [
               { text: 'Электроэнергия', fontSize: 9 },
               {

@@ -19,6 +19,8 @@ class PricingInput:
     markup_percent: float = 50.0
     electricity_rate: float = 6.5
     labor_rate: float = 500.0
+    overhang_percent: float = 0.0
+    include_supports: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,8 +31,10 @@ class PricingResult:
     total_weight_g: float
     weight_source: str
     total_print_hours: float
+    supports_weight_g: float
 
     material_cost: float
+    supports_cost: float
     electricity_cost: float
     depreciation_cost: float
     labor_cost: float
@@ -90,12 +94,26 @@ def calculate_quote(
         raise ValueError("Количество копий должно быть не меньше 1.")
     if printer.lifespan_hours <= 0:
         raise ValueError("Ресурс принтера должен быть больше 0 часов.")
+    if params.overhang_percent < 0 or params.overhang_percent > 100:
+        raise ValueError("Процент нависаний должен быть в диапазоне от 0% до 100%.")
 
     weight_per_unit_g = round(raw_weight_per_unit, 2)
-    total_weight_g = round(raw_weight_per_unit * params.quantity, 2)
+    base_weight_g = raw_weight_per_unit * params.quantity
+    total_weight_g = round(base_weight_g, 2)
     total_print_hours = round(params.print_hours * params.quantity, 2)
 
     material_cost = round((total_weight_g / 1000.0) * float(filament.price_per_kg), 2)
+    if params.include_supports and params.overhang_percent > 5.0:
+        raw_supports_weight_g = min(
+            base_weight_g * (float(params.overhang_percent) / 100.0) * 0.4,
+            base_weight_g * 0.45,
+        )
+        supports_weight_g = round(raw_supports_weight_g, 2)
+        supports_cost = round((supports_weight_g / 1000.0) * float(filament.price_per_kg), 2)
+    else:
+        supports_weight_g = 0.0
+        supports_cost = 0.0
+
     electricity_cost = round(
         (float(printer.power_watts) / 1000.0) * total_print_hours * float(params.electricity_rate),
         2,
@@ -107,7 +125,7 @@ def calculate_quote(
     labor_cost = round(float(params.labor_hours) * float(params.labor_rate), 2)
 
     base_cost = round(
-        material_cost + electricity_cost + depreciation_cost + labor_cost,
+        material_cost + supports_cost + electricity_cost + depreciation_cost + labor_cost,
         2,
     )
     defect_reserve_cost = round(base_cost * (float(params.defect_rate_percent) / 100.0), 2)
@@ -137,6 +155,8 @@ def calculate_quote(
             "markup_percent": params.markup_percent,
             "electricity_rate": params.electricity_rate,
             "labor_rate": params.labor_rate,
+            "overhang_percent": params.overhang_percent,
+            "include_supports": params.include_supports,
         },
         "printer": {
             "id": str(printer.id),
@@ -160,11 +180,13 @@ def calculate_quote(
         "metrics": {
             "weight_per_unit_g": weight_per_unit_g,
             "total_weight_g": total_weight_g,
+            "supports_weight_g": supports_weight_g,
             "weight_source": weight_source,
             "total_print_hours": total_print_hours,
         },
         "breakdown": {
             "material_cost": material_cost,
+            "supports_cost": supports_cost,
             "electricity_cost": electricity_cost,
             "depreciation_cost": depreciation_cost,
             "labor_cost": labor_cost,
@@ -186,7 +208,9 @@ def calculate_quote(
         total_weight_g=total_weight_g,
         weight_source=weight_source,
         total_print_hours=total_print_hours,
+        supports_weight_g=supports_weight_g,
         material_cost=material_cost,
+        supports_cost=supports_cost,
         electricity_cost=electricity_cost,
         depreciation_cost=depreciation_cost,
         labor_cost=labor_cost,

@@ -1,10 +1,11 @@
-import { Box, Grid3x3, Loader2, Scan, TriangleAlert, Upload, X } from 'lucide-react';
+import { Box, Grid3x3, Layers, Loader2, Ruler, Scan, TriangleAlert, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type * as THREE from 'three';
 import { fmtNum } from '../../lib/format';
 import {
   analyzeMesh,
   computeOverhang,
+  computePlateLayout,
   DEFAULT_OVERHANG_ANGLE_DEG,
   fitsBuildVolume,
   round,
@@ -12,16 +13,28 @@ import {
 } from '../../lib/meshMath';
 import { useCalculatorStore } from '../../store/useCalculatorStore';
 import { DEFAULT_MODEL_COLOR, ViewerEngine, type BuildVolume } from './engine';
-import { LayerScrubber } from './LayerScrubber';
+import { LayerScrubber, type PlaySpeed } from './LayerScrubber';
 import { ACCEPT_ATTR, createTestPart, isSupportedFile, loadModelFile, ModelLoadError, type LoadedModel } from './loaders';
 
 /** Рабочая область по умолчанию, если пресет принтера ещё не выбран. */
 const FALLBACK_BUILD: BuildVolume = { x: 220, y: 220, z: 250 };
 
+/** Базовая длительность полного цикла послойной симуляции на скорости 1x (сек). */
+const BASE_SIM_DURATION_SEC = 8;
+
 interface ViewerModel {
   filename: string;
   geometry: THREE.BufferGeometry;
   analysis: MeshAnalysis;
+}
+
+function pluralPlates(n: number): string {
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod100 >= 11 && mod100 <= 19) return 'столов';
+  if (mod10 === 1) return 'стол';
+  if (mod10 >= 2 && mod10 <= 4) return 'стола';
+  return 'столов';
 }
 
 function ToolButton({
@@ -69,7 +82,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 
 /**
  * Инженерный 3D-вьювер STL / 3MF на чистом three.js.
- * Нависания, рабочая область принтера, послойный срез, запись параметров модели в калькулятор.
+ * Нависания, рабочая область принтера, PEI-стол, раскладка тиража, послойная анимация, 3D-линейка габаритов.
  */
 export function Viewport3D() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -79,6 +92,11 @@ export function Viewport3D() {
   const loadTokenRef = useRef(0);
   const dragDepthRef = useRef(0);
 
+  const playRafRef = useRef(0);
+  const playSpeedRef = useRef<PlaySpeed>(1);
+  const animProgressRef = useRef(0);
+  const lastReportedLayerRef = useRef(1);
+
   const [model, setModel] = useState<ViewerModel | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,19 +105,43 @@ export function Viewport3D() {
   const [showOverhangs, setShowOverhangs] = useState(true);
   const [overhangAngle, setOverhangAngle] = useState(DEFAULT_OVERHANG_ANGLE_DEG);
   const [wireframe, setWireframe] = useState(false);
+  const [showDimensions, setShowDimensions] = useState(false);
   const [layerHeight, setLayerHeight] = useState(0.2);
   /** null — модель показана целиком (верхний слой) */
   const [layer, setLayer] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [playSpeed, setPlaySpeed] = useState<PlaySpeed>(1);
 
   const printer = useCalculatorStore((s) => s.printers.find((p) => p.id === s.printerId));
-  const filamentColor = useCalculatorStore((s) => s.filaments.find((f) => f.id === s.filamentId)?.color_hex);
+  const filament = useCalculatorStore((s) => s.filaments.find((f) => f.id === s.filamentId));
+  const quantity = useCalculatorStore((s) => s.quantity);
   const applyMesh = useCalculatorStore((s) => s.applyMesh);
   const setGeometry = useCalculatorStore((s) => s.setGeometry);
+
+  const filamentColor = filament?.color_hex;
+  const filamentMaterial = filament?.material_type;
 
   const build: BuildVolume = useMemo(
     () => (printer ? { x: printer.build_x, y: printer.build_y, z: printer.build_z } : FALLBACK_BUILD),
     [printer],
   );
+
+  const fits = model ? fitsBuildVolume(model.analysis.dimensions, build) : true;
+
+  const plateLayout = useMemo(
+    () => (model ? computePlateLayout(model.analysis.dimensions, build, quantity) : null),
+    [model, build, quantity],
+  );
+  const plateLayoutRef = useRef(plateLayout);
+  plateLayoutRef.current = plateLayout;
+
+  const stopPlayback = useCallback(() => {
+    if (playRafRef.current) {
+      cancelAnimationFrame(playRafRef.current);
+      playRafRef.current = 0;
+    }
+    setPlaying(false);
+  }, []);
 
   // --- жизненный цикл движка ---
   useEffect(() => {
@@ -108,6 +150,10 @@ export function Viewport3D() {
     const engine = new ViewerEngine(host);
     engineRef.current = engine;
     return () => {
+      if (playRafRef.current) {
+        cancelAnimationFrame(playRafRef.current);
+        playRafRef.current = 0;
+      }
       engineRef.current = null;
       engine.dispose();
     };
@@ -117,22 +163,33 @@ export function Viewport3D() {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    engine.setModel(model?.geometry ?? null, model?.analysis ?? null);
+    engine.setModel(model?.geometry ?? null, model?.analysis ?? null, plateLayoutRef.current);
     engine.fitToView();
   }, [model]);
 
-  // Окраска нависаний (живой пересчёт при смене угла / цвета филамента)
+  // Живая раскладка тиража при изменении quantity или размеров стола
   useEffect(() => {
-    engineRef.current?.updateColors({
+    if (!model) return;
+    engineRef.current?.setLayout(plateLayout);
+  }, [model, plateLayout]);
+
+  // Окраска нависаний и PBR-материал выбранного пластика
+  useEffect(() => {
+    engineRef.current?.updateAppearance({
       baseColor: filamentColor ?? DEFAULT_MODEL_COLOR,
+      materialType: filamentMaterial,
       showOverhangs,
       angleDeg: overhangAngle,
     });
-  }, [model, filamentColor, showOverhangs, overhangAngle]);
+  }, [model, filamentColor, filamentMaterial, showOverhangs, overhangAngle]);
 
   useEffect(() => {
     engineRef.current?.setWireframe(wireframe);
   }, [wireframe]);
+
+  useEffect(() => {
+    engineRef.current?.setShowDimensions(showDimensions);
+  }, [showDimensions]);
 
   const overhang = useMemo(() => (model ? computeOverhang(model.analysis, overhangAngle) : null), [model, overhangAngle]);
 
@@ -142,8 +199,6 @@ export function Viewport3D() {
     const pct = round(overhang.overhangPercent, 2);
     if (useCalculatorStore.getState().overhangPercent !== pct) setGeometry({ overhangPercent: pct });
   }, [overhang, setGeometry]);
-
-  const fits = model ? fitsBuildVolume(model.analysis.dimensions, build) : true;
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -160,15 +215,66 @@ export function Viewport3D() {
   const sliceMm = Math.min(currentLayer * layerHeight, modelHeight);
 
   useEffect(() => {
+    if (playing) return;
     engineRef.current?.setSlice(model && currentLayer < totalLayers ? sliceMm : null);
-  }, [model, currentLayer, totalLayers, sliceMm]);
+  }, [model, currentLayer, totalLayers, sliceMm, playing]);
+
+  // Анимация послойного роста детали через requestAnimationFrame
+  useEffect(() => {
+    if (!playing || !model || modelHeight <= 0) return;
+    let active = true;
+    let lastTs: number | null = null;
+
+    const tick = (ts: number) => {
+      if (!active) return;
+      if (lastTs === null) lastTs = ts;
+      const dt = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
+      lastTs = ts;
+
+      const nextProgress = Math.min(1, animProgressRef.current + (dt * playSpeedRef.current) / BASE_SIM_DURATION_SEC);
+      animProgressRef.current = nextProgress;
+
+      if (nextProgress >= 1) {
+        engineRef.current?.setSlice(null);
+        lastReportedLayerRef.current = totalLayers;
+        setLayer(null);
+        setPlaying(false);
+        return;
+      }
+
+      const mm = nextProgress * modelHeight;
+      engineRef.current?.setSlice(mm);
+      const nextLayer = Math.max(1, Math.min(totalLayers, Math.ceil(nextProgress * totalLayers)));
+      if (nextLayer !== lastReportedLayerRef.current) {
+        lastReportedLayerRef.current = nextLayer;
+        setLayer(nextLayer);
+      }
+
+      playRafRef.current = requestAnimationFrame(tick);
+    };
+
+    engineRef.current?.setSlice(animProgressRef.current * modelHeight);
+    playRafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      active = false;
+      if (playRafRef.current) {
+        cancelAnimationFrame(playRafRef.current);
+        playRafRef.current = 0;
+      }
+    };
+  }, [playing, model, modelHeight, totalLayers]);
 
   const onLayerChange = useCallback(
-    (n: number) => setLayer(n >= totalLayers ? null : n),
-    [totalLayers],
+    (n: number) => {
+      stopPlayback();
+      setLayer(n >= totalLayers ? null : n);
+    },
+    [stopPlayback, totalLayers],
   );
 
   const onLayerHeightChange = (h: number) => {
+    stopPlayback();
     if (layer != null) {
       const total = Math.max(1, Math.ceil(modelHeight / h - 1e-6));
       const next = Math.max(1, Math.round(sliceMm / h));
@@ -177,9 +283,32 @@ export function Viewport3D() {
     setLayerHeight(h);
   };
 
+  const onTogglePlay = useCallback(() => {
+    if (!model || modelHeight <= 0) return;
+    if (playing) {
+      stopPlayback();
+      return;
+    }
+    if (layer == null || layer >= totalLayers) {
+      animProgressRef.current = 0;
+      lastReportedLayerRef.current = 1;
+      setLayer(1);
+    } else {
+      animProgressRef.current = Math.min(0.999, Math.max(0, sliceMm / modelHeight));
+      lastReportedLayerRef.current = currentLayer;
+    }
+    setPlaying(true);
+  }, [model, modelHeight, playing, stopPlayback, layer, totalLayers, sliceMm, currentLayer]);
+
+  const onPlaySpeedChange = useCallback((speed: PlaySpeed) => {
+    playSpeedRef.current = speed;
+    setPlaySpeed(speed);
+  }, []);
+
   // --- загрузка ---
   const acceptModel = useCallback(
     (loaded: LoadedModel) => {
+      stopPlayback();
       const analysis = analyzeMesh(loaded.geometry);
       const oh = computeOverhang(analysis, overhangAngle);
       setModel({ filename: loaded.filename, geometry: loaded.geometry, analysis });
@@ -196,7 +325,7 @@ export function Viewport3D() {
         overhangPercent: round(oh.overhangPercent, 2),
       });
     },
-    [applyMesh, overhangAngle],
+    [applyMesh, overhangAngle, stopPlayback],
   );
 
   const loadFile = useCallback(
@@ -262,6 +391,7 @@ export function Viewport3D() {
   };
 
   const dims = model?.analysis.dimensions;
+  const showMultiPlateBadge = !!model && fits && !!plateLayout && quantity > plateLayout.copiesPerPlate;
 
   return (
     <div
@@ -290,7 +420,7 @@ export function Viewport3D() {
 
       {/* Панель инструментов */}
       <div
-        className="panel absolute left-2 top-2 flex max-w-[calc(100%-112px)] flex-wrap items-center gap-1 p-1"
+        className="panel absolute left-2 top-2 flex max-w-[calc(100%-116px)] flex-wrap items-center gap-1 p-1"
         style={{ touchAction: 'manipulation' }}
       >
         <ToolButton title="Загрузить STL / 3MF" onClick={() => fileInputRef.current?.click()} disabled={loading}>
@@ -307,6 +437,10 @@ export function Viewport3D() {
         </ToolButton>
         <ToolButton title="Каркас (Wireframe)" active={wireframe} onClick={() => setWireframe((v) => !v)} disabled={!model}>
           <Grid3x3 size={13} />
+        </ToolButton>
+        <ToolButton title="3D-линейка габаритов" active={showDimensions} onClick={() => setShowDimensions((v) => !v)} disabled={!model}>
+          <Ruler size={13} style={{ color: showDimensions && model ? 'var(--accent-primary)' : undefined }} />
+          <span className="hidden md:inline">Размеры</span>
         </ToolButton>
         <ToolButton title="Нависания" active={showOverhangs} onClick={() => setShowOverhangs((v) => !v)} disabled={!model}>
           <TriangleAlert size={13} style={{ color: showOverhangs && model ? 'var(--status-warning)' : undefined }} />
@@ -340,10 +474,28 @@ export function Viewport3D() {
         </div>
       )}
 
+      {/* Инженерный бейдж раскладки на несколько столов */}
+      {showMultiPlateBadge && plateLayout && (
+        <div
+          className="num pointer-events-none absolute left-1/2 top-12 flex max-w-[calc(100%-124px)] -translate-x-1/2 items-center gap-1.5 truncate px-2.5 py-1 text-xs"
+          style={{
+            backgroundColor: 'var(--bg-panel)',
+            border: '1px solid var(--status-warning)',
+            borderRadius: 'var(--radius-sm)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <Layers size={13} className="shrink-0" style={{ color: 'var(--status-warning)' }} />
+          <span className="truncate">
+            Потребуется {plateLayout.platesCount} {pluralPlates(plateLayout.platesCount)} печати (по {plateLayout.copiesPerPlate} шт. на стол)
+          </span>
+        </div>
+      )}
+
       {/* Ошибка загрузки */}
       {error && (
         <div
-          className="absolute left-2 top-12 flex max-w-[calc(100%-112px)] items-start gap-2 px-2 py-1.5 text-xs"
+          className="absolute left-2 top-12 flex max-w-[calc(100%-116px)] items-start gap-2 px-2 py-1.5 text-xs"
           role="alert"
           style={{ backgroundColor: 'var(--bg-panel)', border: '1px solid var(--status-error)', borderRadius: 'var(--radius-sm)', color: 'var(--status-error)' }}
         >
@@ -390,7 +542,7 @@ export function Viewport3D() {
         </div>
       )}
 
-      {/* Слайдер слоёв */}
+      {/* Слайдер слоёв и симулятор печати */}
       {model && (
         <div className="pointer-events-none absolute bottom-2 right-2 top-2 flex">
           <LayerScrubber
@@ -398,14 +550,18 @@ export function Viewport3D() {
             totalLayers={totalLayers}
             layerHeight={layerHeight}
             sliceMm={sliceMm}
+            playing={playing}
+            playSpeed={playSpeed}
             onLayerChange={onLayerChange}
             onLayerHeightChange={onLayerHeightChange}
+            onTogglePlay={onTogglePlay}
+            onPlaySpeedChange={onPlaySpeedChange}
           />
         </div>
       )}
 
       {/* Телеметрия модели */}
-      <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-100px)] flex-col gap-1.5">
+      <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-108px)] flex-col gap-1.5">
         {model && dims && (
           <div className="panel num w-[196px] max-w-full px-2 py-1.5 text-[11px] leading-[1.55]">
             <div className="mb-0.5 truncate" style={{ color: 'var(--text-primary)' }} title={model.filename}>
@@ -420,7 +576,14 @@ export function Viewport3D() {
               <Stat
                 label={`Нависания >${overhangAngle}°`}
                 value={`${overhang.overhangPercent.toFixed(1)} %`}
-                tone={overhang.overhangPercent > 0 ? 'var(--status-warning)' : undefined}
+                tone={overhang.overhangPercent > 5 ? 'var(--status-warning)' : undefined}
+              />
+            )}
+            {plateLayout && quantity > 1 && fits && (
+              <Stat
+                label="На столе"
+                value={`${plateLayout.visibleCount} из ${quantity} шт`}
+                tone={quantity > plateLayout.copiesPerPlate ? 'var(--status-warning)' : 'var(--accent-primary)'}
               />
             )}
           </div>

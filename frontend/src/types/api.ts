@@ -97,6 +97,8 @@ export interface QuoteCalculateRequest {
   markup_percent: number;
   electricity_rate?: number | null;
   labor_rate?: number | null;
+  overhang_percent?: number;
+  include_supports?: boolean;
 }
 
 export interface QuoteCalculateResponse {
@@ -104,7 +106,9 @@ export interface QuoteCalculateResponse {
   total_weight_g: number;
   weight_source: string;
   total_print_hours: number;
+  supports_weight_g: number;
   material_cost: number;
+  supports_cost: number;
   electricity_cost: number;
   depreciation_cost: number;
   labor_cost: number;

@@ -98,6 +98,8 @@ async def create_order(
                 markup_percent=calc_req.markup_percent,
                 electricity_rate=electricity_rate,
                 labor_rate=labor_rate,
+                overhang_percent=calc_req.overhang_percent,
+                include_supports=calc_req.include_supports,
             ),
             printer=printer,
             filament=filament,

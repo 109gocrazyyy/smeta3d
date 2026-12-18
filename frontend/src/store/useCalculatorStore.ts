@@ -33,6 +33,7 @@ export interface PrintParams {
 interface CalculatorState extends ModelGeometry, PrintParams {
   printerId: string | null;
   filamentId: string | null;
+  includeSupports: boolean;
   printers: PrinterPresetResponse[];
   filaments: FilamentPresetResponse[];
   presetsLoading: boolean;
@@ -49,6 +50,7 @@ interface CalculatorState extends ModelGeometry, PrintParams {
   /** Новая модель из вьювера: пишет параметры и сбрасывает ручной вес, чтобы смета пересчиталась по объёму. */
   applyMesh: (geometry: Omit<ModelGeometry, 'manualWeightG'>) => void;
   setParams: (patch: Partial<PrintParams>) => void;
+  setIncludeSupports: (include: boolean) => void;
   setPrinterId: (id: string) => void;
   setFilamentId: (id: string) => void;
   loadPresets: () => Promise<void>;
@@ -73,6 +75,8 @@ export function buildCalcRequest(s: CalculatorState): QuoteCalculateRequest | nu
     defect_rate_percent: s.defectRate,
     labor_hours: s.laborHours,
     markup_percent: s.markupPercent,
+    overhang_percent: s.overhangPercent,
+    include_supports: s.includeSupports,
   };
 }
 
@@ -85,6 +89,7 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
 
   printerId: null,
   filamentId: null,
+  includeSupports: true,
   infill: 20,
   printHours: 2,
   quantity: 1,
@@ -105,6 +110,7 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
   setGeometry: (patch) => set(patch),
   applyMesh: (geometry) => set((s) => ({ ...geometry, manualWeightG: null, meshRevision: s.meshRevision + 1 })),
   setParams: (patch) => set(patch),
+  setIncludeSupports: (include) => set({ includeSupports: include }),
   setPrinterId: (id) => set({ printerId: id }),
   setFilamentId: (id) => set({ filamentId: id }),
 

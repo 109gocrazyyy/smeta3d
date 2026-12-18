@@ -242,6 +242,53 @@ export function CalculatorPage() {
             <ParamRow label="Постобработка" field="laborHours" min={0} max={1000} step={0.1} suffix="ч" />
             <ParamRow label="Резерв на брак" field="defectRate" min={0} max={100} step={1} suffix="%" slider />
             <ParamRow label="Наценка" field="markupPercent" min={0} max={1000} step={5} suffix="%" />
+
+            <div
+              className="flex items-center justify-between gap-2 px-2.5 py-2"
+              style={{
+                backgroundColor: 'var(--bg-input)',
+                border: `1px solid ${s.includeSupports && s.overhangPercent > 5 ? 'var(--status-warning)' : 'var(--border-default)'}`,
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              <div className="min-w-0">
+                <div className="text-xs" style={{ color: 'var(--text-primary)' }}>
+                  Учитывать поддержки
+                </div>
+                <div className="num mt-0.5 text-[10px]" style={{ color: s.overhangPercent > 5 ? 'var(--status-warning)' : 'var(--text-secondary)' }}>
+                  Нависания {fmtNum(s.overhangPercent)}%
+                  {s.overhangPercent > 5
+                    ? s.includeSupports
+                      ? s.result && s.result.supports_weight_g > 0
+                        ? ` · +${fmtGrams(s.result.supports_weight_g)}`
+                        : ' · автоучёт (>5%)'
+                      : ' · отключены'
+                    : ' · ≤5%, не требуются'}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={s.includeSupports}
+                aria-label="Учитывать поддержки"
+                onClick={() => s.setIncludeSupports(!s.includeSupports)}
+                className="relative h-5 w-9 shrink-0 cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: s.includeSupports ? 'var(--accent-primary)' : 'var(--bg-base)',
+                  border: `1px solid ${s.includeSupports ? 'var(--accent-primary)' : 'var(--border-default)'}`,
+                  borderRadius: 'var(--radius-sm)',
+                }}
+              >
+                <span
+                  className="block h-3.5 w-3.5 transition-transform"
+                  style={{
+                    backgroundColor: '#E6EDF3',
+                    borderRadius: 2,
+                    transform: s.includeSupports ? 'translateX(17px)' : 'translateX(2px)',
+                  }}
+                />
+              </button>
+            </div>
           </div>
         </Block>
 

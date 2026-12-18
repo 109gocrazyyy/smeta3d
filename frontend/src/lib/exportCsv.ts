@@ -75,6 +75,9 @@ export function exportQuoteCsv(opts: QuoteCsvOptions): void {
     [],
     ['Статья расчёта', 'Сумма, ₽'],
     ['Пластик', csvNum(s.breakdown.materialCost)],
+    ...(s.metrics.supportsWeightG > 0 || s.breakdown.supportsCost > 0
+      ? [[`Поддержки (+${csvNum(s.metrics.supportsWeightG, 1)} г)`, csvNum(s.breakdown.supportsCost)]]
+      : []),
     ['Электроэнергия', csvNum(s.breakdown.electricityCost)],
     ['Амортизация принтера', csvNum(s.breakdown.depreciationCost)],
     ['Труд / постобработка', csvNum(s.breakdown.laborCost)],

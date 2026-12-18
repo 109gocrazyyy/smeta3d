@@ -166,6 +166,116 @@ export function fitsBuildVolume(d: MeshDimensions, build: { x: number; y: number
   return d.x <= build.x + eps && d.y <= build.y + eps && d.z <= build.z + eps;
 }
 
+/** Зазор между копиями детали на столе при раскладке тиража (мм). */
+export const COPY_GAP_MM = 8;
+
+export interface PlateBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  maxY: number;
+}
+
+export interface PlateLayout {
+  cols: number;
+  rows: number;
+  copiesPerPlate: number;
+  visibleCount: number;
+  platesCount: number;
+  usedCols: number;
+  usedRows: number;
+  positions: Array<{ x: number; z: number }>;
+  bounds: PlateBounds;
+}
+
+/**
+ * Рассчитывает сетку раскладки тиража на рабочем столе принтера (`build.x × build.y`)
+ * с зазором `gap` мм и центрированием всей группы на столе.
+ */
+export function computePlateLayout(
+  dims: MeshDimensions,
+  build: { x: number; y: number; z: number },
+  quantity: number,
+  gap = COPY_GAP_MM,
+): PlateLayout {
+  const qty = Math.max(1, Math.floor(quantity || 1));
+  const fits = fitsBuildVolume(dims, build);
+  const eps = 1e-3;
+
+  if (!fits) {
+    return {
+      cols: 1,
+      rows: 1,
+      copiesPerPlate: 1,
+      visibleCount: 1,
+      platesCount: qty,
+      usedCols: 1,
+      usedRows: 1,
+      positions: [{ x: 0, z: 0 }],
+      bounds: {
+        minX: -dims.x / 2,
+        maxX: dims.x / 2,
+        minZ: -dims.y / 2,
+        maxZ: dims.y / 2,
+        maxY: dims.z,
+      },
+    };
+  }
+
+  const cols = dims.x > 0 ? Math.max(1, Math.floor((build.x + gap + eps) / (dims.x + gap))) : 1;
+  const rows = dims.y > 0 ? Math.max(1, Math.floor((build.y + gap + eps) / (dims.y + gap))) : 1;
+  const copiesPerPlate = Math.max(1, cols * rows);
+  const visibleCount = Math.min(qty, copiesPerPlate);
+  const platesCount = Math.ceil(qty / copiesPerPlate);
+
+  let usedCols = Math.min(cols, Math.ceil(Math.sqrt(visibleCount)));
+  let usedRows = Math.ceil(visibleCount / usedCols);
+  if (usedRows > rows) {
+    usedRows = rows;
+    usedCols = Math.min(cols, Math.ceil(visibleCount / usedRows));
+  }
+
+  const stepX = dims.x + gap;
+  const stepZ = dims.y + gap;
+  const positions: Array<{ x: number; z: number }> = [];
+
+  let minCX = Infinity;
+  let maxCX = -Infinity;
+  let minCZ = Infinity;
+  let maxCZ = -Infinity;
+
+  for (let i = 0; i < visibleCount; i++) {
+    const r = Math.floor(i / usedCols);
+    const c = i % usedCols;
+    const x = (c - (usedCols - 1) / 2) * stepX;
+    const z = (r - (usedRows - 1) / 2) * stepZ;
+    positions.push({ x, z });
+    if (x < minCX) minCX = x;
+    if (x > maxCX) maxCX = x;
+    if (z < minCZ) minCZ = z;
+    if (z > maxCZ) maxCZ = z;
+  }
+
+  return {
+    cols,
+    rows,
+    copiesPerPlate,
+    visibleCount,
+    platesCount,
+    usedCols,
+    usedRows,
+    positions,
+    bounds: {
+      minX: minCX - dims.x / 2,
+      maxX: maxCX + dims.x / 2,
+      minZ: minCZ - dims.y / 2,
+      maxZ: maxCZ + dims.y / 2,
+      maxY: dims.z,
+    },
+  };
+}
+
 /** Округление для записи в стор/API. */
 export function round(v: number, digits = 2): number {
   const k = 10 ** digits;

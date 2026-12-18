@@ -72,6 +72,16 @@ class QuoteCalculateRequest(BaseModel):
         le=100_000.0,
         description="Переопределение ставки труда (руб/ч)",
     )
+    overhang_percent: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=100.0,
+        description="Процент площади критических нависаний (%)",
+    )
+    include_supports: bool = Field(
+        default=True,
+        description="Учитывать расход пластика на поддержки",
+    )
 
     @model_validator(mode="after")
     def check_volume_or_weight(self) -> "QuoteCalculateRequest":
@@ -87,8 +97,10 @@ class QuoteCalculateResponse(BaseModel):
     total_weight_g: float
     weight_source: str
     total_print_hours: float
+    supports_weight_g: float
 
     material_cost: float
+    supports_cost: float
     electricity_cost: float
     depreciation_cost: float
     labor_cost: float

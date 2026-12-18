@@ -11,6 +11,8 @@ export interface ParsedSnapshot {
     markupPercent: number;
     electricityRate: number | null;
     laborRate: number | null;
+    overhangPercent: number;
+    includeSupports: boolean;
   };
   printer: {
     name: string;
@@ -32,11 +34,13 @@ export interface ParsedSnapshot {
   metrics: {
     weightPerUnitG: number;
     totalWeightG: number;
+    supportsWeightG: number;
     weightSource: string;
     totalPrintHours: number;
   };
   breakdown: {
     materialCost: number;
+    supportsCost: number;
     electricityCost: number;
     depreciationCost: number;
     laborCost: number;
@@ -102,6 +106,8 @@ export function parseSnapshot(raw: Record<string, unknown> | null | undefined): 
       markupPercent: asNum(inputs.markup_percent, 0),
       electricityRate: asOptNum(inputs.electricity_rate),
       laborRate: asOptNum(inputs.labor_rate),
+      overhangPercent: asNum(inputs.overhang_percent, 0),
+      includeSupports: typeof inputs.include_supports === 'boolean' ? inputs.include_supports : true,
     },
     printer: {
       name: asStr(printer.name, 'Не указан'),
@@ -123,11 +129,13 @@ export function parseSnapshot(raw: Record<string, unknown> | null | undefined): 
     metrics: {
       weightPerUnitG: asNum(metrics.weight_per_unit_g, 0),
       totalWeightG: asNum(metrics.total_weight_g, 0),
+      supportsWeightG: asNum(metrics.supports_weight_g, 0),
       weightSource: asStr(metrics.weight_source, 'volume_estimate'),
       totalPrintHours: asNum(metrics.total_print_hours, asNum(inputs.print_hours, 0) * quantity),
     },
     breakdown: {
       materialCost: asNum(breakdown.material_cost, 0),
+      supportsCost: asNum(breakdown.supports_cost, 0),
       electricityCost: asNum(breakdown.electricity_cost, 0),
       depreciationCost: asNum(breakdown.depreciation_cost, 0),
       laborCost: asNum(breakdown.labor_cost, 0),

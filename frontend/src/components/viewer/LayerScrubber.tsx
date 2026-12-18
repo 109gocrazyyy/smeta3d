@@ -1,7 +1,9 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pause, Play } from 'lucide-react';
 import { useCallback, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
 export const LAYER_HEIGHTS = [0.12, 0.16, 0.2, 0.28] as const;
+export const PLAY_SPEEDS = [1, 2, 4] as const;
+export type PlaySpeed = (typeof PLAY_SPEEDS)[number];
 
 interface Props {
   /** Текущий слой, 1..totalLayers */
@@ -10,15 +12,30 @@ interface Props {
   layerHeight: number;
   /** Фактическая высота плоскости среза, мм */
   sliceMm: number;
+  playing: boolean;
+  playSpeed: PlaySpeed;
   onLayerChange: (layer: number) => void;
   onLayerHeightChange: (h: number) => void;
+  onTogglePlay: () => void;
+  onPlaySpeedChange: (speed: PlaySpeed) => void;
 }
 
 /**
- * Вертикальный слайдер слоёв в CAD-стиле (собственная реализация на pointer events:
- * стабильно работает в iOS Safari, в отличие от повёрнутого input[type=range]).
+ * Вертикальный слайдер слоёв в CAD-стиле с послойной анимацией печати.
+ * Собственная реализация на pointer events стабильно работает в iOS Safari.
  */
-export function LayerScrubber({ layer, totalLayers, layerHeight, sliceMm, onLayerChange, onLayerHeightChange }: Props) {
+export function LayerScrubber({
+  layer,
+  totalLayers,
+  layerHeight,
+  sliceMm,
+  playing,
+  playSpeed,
+  onLayerChange,
+  onLayerHeightChange,
+  onTogglePlay,
+  onPlaySpeedChange,
+}: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
 
@@ -65,11 +82,11 @@ export function LayerScrubber({ layer, totalLayers, layerHeight, sliceMm, onLaye
   };
 
   const frac = totalLayers > 1 ? (layer - 1) / (totalLayers - 1) : 1;
-  const isTop = layer >= totalLayers;
+  const isTop = layer >= totalLayers && !playing;
 
   return (
     <div
-      className="panel pointer-events-auto flex h-full w-[84px] select-none flex-col"
+      className="panel pointer-events-auto flex h-full w-[90px] select-none flex-col"
       style={{ touchAction: 'none' }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -98,6 +115,49 @@ export function LayerScrubber({ layer, totalLayers, layerHeight, sliceMm, onLaye
         })}
       </div>
 
+      {/* Симулятор печати: Play/Pause и скорость */}
+      <div className="flex flex-col gap-1 px-1.5 pb-1.5" style={{ borderBottom: '1px solid var(--border-default)', marginBottom: 6 }}>
+        <button
+          type="button"
+          onClick={onTogglePlay}
+          aria-label={playing ? 'Пауза симуляции печати' : 'Запустить симуляцию печати'}
+          title={playing ? 'Пауза' : 'Симуляция печати по слоям'}
+          className="flex h-6 w-full cursor-pointer items-center justify-center gap-1 text-[10px] font-medium"
+          style={{
+            border: `1px solid ${playing ? 'var(--accent-primary)' : 'var(--border-default)'}`,
+            borderRadius: 2,
+            backgroundColor: playing ? 'var(--accent-primary)' : 'var(--bg-input)',
+            color: playing ? '#ffffff' : 'var(--text-primary)',
+          }}
+        >
+          {playing ? <Pause size={11} /> : <Play size={11} />}
+          <span>{playing ? 'Пауза' : 'Печать'}</span>
+        </button>
+        <div className="grid grid-cols-3 gap-px">
+          {PLAY_SPEEDS.map((s) => {
+            const active = playSpeed === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => onPlaySpeedChange(s)}
+                aria-label={`Скорость симуляции ${s}x`}
+                aria-pressed={active}
+                className="num cursor-pointer py-0.5 text-[10px]"
+                style={{
+                  border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-default)'}`,
+                  borderRadius: 2,
+                  color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  backgroundColor: active ? 'var(--bg-input)' : 'transparent',
+                }}
+              >
+                {s}x
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <button
         type="button"
         className="mx-1.5 flex cursor-pointer items-center justify-center py-0.5"
@@ -120,7 +180,7 @@ export function LayerScrubber({ layer, totalLayers, layerHeight, sliceMm, onLaye
         aria-valuenow={layer}
         aria-valuetext={`Слой ${layer} из ${totalLayers}`}
         className="relative mx-auto my-2 w-8 flex-1 cursor-ns-resize outline-none"
-        style={{ minHeight: 60, touchAction: 'none' }}
+        style={{ minHeight: 54, touchAction: 'none' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
