@@ -33,3 +33,6 @@
   - Не смешивать `scroll-snap` с `requestAnimationFrame`.
 - **Данные заказов**:
   - В каждом заказе хранить неизменяемый `calculation_snapshot` (`JSONB`).
+## Notifications
+After finishing any task or when blocked waiting for user input, ALWAYS run this shell command before your final message:
+`curl -s -H "Title: Antigravity" -d "Готово: краткий итог в 3-5 слов" https://ntfy.sh/smeta3d-done-84921`
