@@ -12,6 +12,7 @@ import {
   type MeshAnalysis,
 } from '../../lib/meshMath';
 import { useCalculatorStore } from '../../store/useCalculatorStore';
+import { buildSampleModel } from '../../lib/sampleModels';
 import { DEFAULT_MODEL_COLOR, ViewerEngine, type BuildVolume } from './engine';
 import { LayerScrubber, type PlaySpeed } from './LayerScrubber';
 import { ACCEPT_ATTR, createTestPart, isSupportedFile, loadModelFile, ModelLoadError, type LoadedModel } from './loaders';
@@ -117,6 +118,10 @@ export function Viewport3D() {
   const quantity = useCalculatorStore((s) => s.quantity);
   const applyMesh = useCalculatorStore((s) => s.applyMesh);
   const setGeometry = useCalculatorStore((s) => s.setGeometry);
+  const pendingFile = useCalculatorStore((s) => s.pendingFile);
+  const pendingPresetModelId = useCalculatorStore((s) => s.pendingPresetModelId);
+  const setPendingFile = useCalculatorStore((s) => s.setPendingFile);
+  const setPendingPresetModelId = useCalculatorStore((s) => s.setPendingPresetModelId);
 
   const filamentColor = filament?.color_hex;
   const filamentMaterial = filament?.material_type;
@@ -361,6 +366,29 @@ export function Viewport3D() {
       setError('Не удалось построить тестовую деталь.');
     }
   };
+
+  // Аккуратный подхват модели, переданной с главной страницы (Dropzone или Витрина 3D-кейсов)
+  useEffect(() => {
+    if (!engineRef.current) return;
+    if (pendingFile) {
+      const file = pendingFile;
+      setPendingFile(null);
+      void loadFile(file);
+      return;
+    }
+    if (pendingPresetModelId) {
+      const id = pendingPresetModelId;
+      setPendingPresetModelId(null);
+      loadTokenRef.current++;
+      setLoading(false);
+      try {
+        const built = buildSampleModel(id);
+        if (built) acceptModel(built);
+      } catch {
+        setError('Не удалось построить выбранную модель.');
+      }
+    }
+  }, [pendingFile, pendingPresetModelId, setPendingFile, setPendingPresetModelId, loadFile, acceptModel]);
 
   // --- Drag-and-Drop ---
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');

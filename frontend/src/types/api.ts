@@ -202,3 +202,17 @@ export interface AnalyticsSummaryResponse {
   orders_by_status: StatusBreakdownItem[];
   material_usage: MaterialUsageItem[];
 }
+
+// --- public / health ---
+export interface HealthV1Response {
+  status: string;
+  db: string;
+  detail?: string;
+}
+
+export interface PublicStatsResponse {
+  total_orders: number;
+  total_printers: number;
+  total_filaments: number;
+  sample_quote_slug: string | null;
+}

@@ -1,19 +1,23 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 
 export function AuthPage() {
   const token = useAuthStore((s) => s.token);
   const { login, register, demoLogin, loading, error, clearError } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [studio, setStudio] = useState('');
 
-  if (token) return <Navigate to="/" replace />;
+  const from = (location.state as { from?: string } | null)?.from;
+  const target = from && from !== '/' && from !== '/login' ? from : '/calculator';
 
-  const go = () => navigate('/', { replace: true });
+  if (token) return <Navigate to={target} replace />;
+
+  const go = () => navigate(target, { replace: true });
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -44,9 +48,11 @@ export function AuthPage() {
     <div className="grid-bg flex min-h-[100dvh] w-full items-center justify-center overflow-x-hidden p-4">
       <div className="panel w-full max-w-[360px]">
         <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--border-default)' }}>
-          <div className="num text-sm font-semibold" style={{ color: 'var(--accent-primary)' }}>
-            СМЕТА3D
-          </div>
+          <Link to="/" className="inline-block" title="На главную страницу">
+            <div className="num text-sm font-semibold" style={{ color: 'var(--accent-primary)' }}>
+              СМЕТА3D
+            </div>
+          </Link>
           <div className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
             Расчёт стоимости 3D-печати
           </div>

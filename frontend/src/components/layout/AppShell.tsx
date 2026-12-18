@@ -1,9 +1,9 @@
 import { BarChart3, Box, Calculator, ClipboardList, LogOut } from 'lucide-react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 
 const NAV = [
-  { to: '/', label: 'Калькулятор', icon: Calculator, end: true },
+  { to: '/calculator', label: 'Калькулятор', icon: Calculator, end: false },
   { to: '/orders', label: 'Заказы', icon: ClipboardList, end: false },
   { to: '/presets', label: 'Пресеты', icon: Box, end: false },
   { to: '/analytics', label: 'Аналитика', icon: BarChart3, end: false },
@@ -28,12 +28,14 @@ export function AppShell() {
         style={{ backgroundColor: 'var(--bg-panel)', borderRight: '1px solid var(--border-default)' }}
       >
         <div className="px-3 py-3" style={{ borderBottom: '1px solid var(--border-default)' }}>
-          <div className="num text-[13px] font-semibold tracking-tight" style={{ color: 'var(--accent-primary)' }}>
-            СМЕТА3D
-          </div>
-          <div className="mt-0.5 truncate text-xs" style={{ color: 'var(--text-secondary)' }} title={studio}>
-            {studio}
-          </div>
+          <Link to="/" className="block" title="На главную страницу">
+            <div className="num text-[13px] font-semibold tracking-tight" style={{ color: 'var(--accent-primary)' }}>
+              СМЕТА3D
+            </div>
+            <div className="mt-0.5 truncate text-xs" style={{ color: 'var(--text-secondary)' }} title={studio}>
+              {studio}
+            </div>
+          </Link>
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 p-2">
           {NAV.map(({ to, label, icon: Icon, end }) => (
@@ -76,14 +78,14 @@ export function AppShell() {
           borderBottom: '1px solid var(--border-default)',
         }}
       >
-        <div className="flex min-w-0 items-baseline gap-2">
+        <Link to="/" className="flex min-w-0 items-baseline gap-2" title="На главную страницу">
           <span className="num text-[13px] font-semibold" style={{ color: 'var(--accent-primary)' }}>
             СМЕТА3D
           </span>
           <span className="truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
             {studio}
           </span>
-        </div>
+        </Link>
         <button type="button" onClick={onLogout} aria-label="Выйти" className="cursor-pointer p-2" style={{ color: 'var(--text-secondary)' }}>
           <LogOut size={18} />
         </button>

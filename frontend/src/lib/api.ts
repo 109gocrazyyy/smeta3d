@@ -4,6 +4,7 @@ import type {
   FilamentPresetCreate,
   FilamentPresetResponse,
   FilamentPresetUpdate,
+  HealthV1Response,
   OrderCreateRequest,
   OrderListParams,
   OrderResponse,
@@ -13,6 +14,7 @@ import type {
   PrinterPresetResponse,
   PrinterPresetUpdate,
   PublicQuoteResponse,
+  PublicStatsResponse,
   QuoteCalculateRequest,
   QuoteCalculateResponse,
   UserLoginRequest,
@@ -20,8 +22,9 @@ import type {
   UserResponse,
 } from '../types/api';
 
-const API_ORIGIN = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+export const API_ORIGIN = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
 export const API_BASE = API_ORIGIN ? `${API_ORIGIN}/api/v1` : '/api/v1';
+export const API_DOCS_URL = API_ORIGIN ? `${API_ORIGIN}/docs` : '/docs';
 export const TOKEN_KEY = 'smeta3d_token';
 
 export const getToken = (): string | null => localStorage.getItem(TOKEN_KEY);
@@ -152,5 +155,9 @@ export const api = {
   },
   analytics: {
     summary: (signal?: AbortSignal) => request<AnalyticsSummaryResponse>('/analytics/summary', { signal }),
+  },
+  public: {
+    health: (signal?: AbortSignal) => request<HealthV1Response>('/health', { auth: false, signal }),
+    stats: (signal?: AbortSignal) => request<PublicStatsResponse>('/public/stats', { auth: false, signal }),
   },
 };

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { api, ApiError } from '../lib/api';
 import type {
   FilamentPresetResponse,
+  MaterialType,
   PrinterPresetResponse,
   QuoteCalculateRequest,
   QuoteCalculateResponse,
@@ -45,6 +46,12 @@ interface CalculatorState extends ModelGeometry, PrintParams {
   /** Счётчик загрузок модели во вьювер (меняется при каждом новом файле / тестовой детали). */
   meshRevision: number;
 
+  /** Отложенная передача файла или встроенной 3D-модели с главной страницы в калькулятор. */
+  pendingFile: File | null;
+  pendingPresetModelId: string | null;
+  pendingMaterialType: MaterialType | null;
+  pendingPrinterName: string | null;
+
   /** Точка входа для Three.js-движка: обновление геометрии модели. */
   setGeometry: (patch: Partial<ModelGeometry>) => void;
   /** Новая модель из вьювера: пишет параметры и сбрасывает ручной вес, чтобы смета пересчиталась по объёму. */
@@ -53,6 +60,10 @@ interface CalculatorState extends ModelGeometry, PrintParams {
   setIncludeSupports: (include: boolean) => void;
   setPrinterId: (id: string) => void;
   setFilamentId: (id: string) => void;
+  setPendingFile: (file: File | null) => void;
+  setPendingPresetModelId: (id: string | null) => void;
+  setPendingPresetsPreference: (pref: { materialType?: MaterialType | null; printerName?: string | null }) => void;
+  clearPendingModel: () => void;
   loadPresets: () => Promise<void>;
   calculate: (signal?: AbortSignal) => Promise<void>;
 }
@@ -107,30 +118,60 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
 
   meshRevision: 0,
 
+  pendingFile: null,
+  pendingPresetModelId: null,
+  pendingMaterialType: null,
+  pendingPrinterName: null,
+
   setGeometry: (patch) => set(patch),
   applyMesh: (geometry) => set((s) => ({ ...geometry, manualWeightG: null, meshRevision: s.meshRevision + 1 })),
   setParams: (patch) => set(patch),
   setIncludeSupports: (include) => set({ includeSupports: include }),
   setPrinterId: (id) => set({ printerId: id }),
   setFilamentId: (id) => set({ filamentId: id }),
+  setPendingFile: (file) => set({ pendingFile: file }),
+  setPendingPresetModelId: (id) => set({ pendingPresetModelId: id }),
+  setPendingPresetsPreference: (pref) =>
+    set((s) => ({
+      pendingMaterialType: pref.materialType !== undefined ? pref.materialType : s.pendingMaterialType,
+      pendingPrinterName: pref.printerName !== undefined ? pref.printerName : s.pendingPrinterName,
+    })),
+  clearPendingModel: () => set({ pendingFile: null, pendingPresetModelId: null }),
 
   loadPresets: async () => {
     set({ presetsLoading: true, presetsError: null });
     try {
       const [printers, filaments] = await Promise.all([api.presets.printers(), api.presets.filaments()]);
       const s = get();
+      let nextPrinterId =
+        s.printerId && printers.some((p) => p.id === s.printerId)
+          ? s.printerId
+          : (printers.find((p) => p.is_default) ?? printers[0])?.id ?? null;
+      if (s.pendingPrinterName) {
+        const needle = s.pendingPrinterName.trim().toLowerCase();
+        const matched =
+          printers.find((p) => p.name.trim().toLowerCase() === needle) ??
+          printers.find((p) => p.name.toLowerCase().includes(needle));
+        if (matched) nextPrinterId = matched.id;
+      }
+
+      let nextFilamentId =
+        s.filamentId && filaments.some((f) => f.id === s.filamentId)
+          ? s.filamentId
+          : (filaments.find((f) => f.is_default) ?? filaments[0])?.id ?? null;
+      if (s.pendingMaterialType) {
+        const matched = filaments.find((f) => f.material_type === s.pendingMaterialType);
+        if (matched) nextFilamentId = matched.id;
+      }
+
       set({
         printers,
         filaments,
         presetsLoading: false,
-        printerId:
-          s.printerId && printers.some((p) => p.id === s.printerId)
-            ? s.printerId
-            : (printers.find((p) => p.is_default) ?? printers[0])?.id ?? null,
-        filamentId:
-          s.filamentId && filaments.some((f) => f.id === s.filamentId)
-            ? s.filamentId
-            : (filaments.find((f) => f.is_default) ?? filaments[0])?.id ?? null,
+        printerId: nextPrinterId,
+        filamentId: nextFilamentId,
+        pendingPrinterName: null,
+        pendingMaterialType: null,
       });
     } catch (e) {
       set({
