@@ -12,29 +12,50 @@ from sqlalchemy.ext.asyncio import (
 from app.core.config import settings
 
 
+LOCAL_DB_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+ASYNCPG_SCHEME_ALIASES = frozenset(
+    {"postgres", "postgresql", "postgresql+psycopg", "postgresql+psycopg2"}
+)
+SSL_REQUIRED_MODES = frozenset({"require", "verify-ca", "verify-full"})
+
+
 def prepare_async_database_url(raw_url: str) -> tuple[str, dict[str, Any]]:
-    """Приводит URL PostgreSQL к формату asyncpg и извлекает SSL-параметры для Neon.tech."""
-    if not raw_url:
+    """Приводит URL PostgreSQL к формату asyncpg и извлекает SSL-параметры для Neon/Render."""
+    cleaned_raw = raw_url.strip().strip('"').strip("'")
+    if not cleaned_raw:
         return "", {}
 
-    parts = urlsplit(raw_url)
-    scheme = parts.scheme
-    if scheme in ("postgresql", "postgres"):
+    parts = urlsplit(cleaned_raw)
+    scheme = parts.scheme.lower()
+    if scheme in ASYNCPG_SCHEME_ALIASES:
         scheme = "postgresql+asyncpg"
 
     query_params = parse_qsl(parts.query, keep_blank_values=True)
-    connect_args: dict[str, Any] = {}
     filtered_params: list[tuple[str, str]] = []
+    sslmode_value: str | None = None
+    has_channel_binding = False
 
     for key, value in query_params:
         lower_key = key.lower()
         if lower_key == "sslmode":
-            if value.lower() == "require":
-                connect_args["ssl"] = True
+            sslmode_value = value.strip().lower()
             continue
         if lower_key == "channel_binding":
+            has_channel_binding = True
             continue
         filtered_params.append((key, value))
+
+    hostname = (parts.hostname or "").lower()
+    is_local_host = hostname in LOCAL_DB_HOSTS
+    needs_ssl = (
+        sslmode_value in SSL_REQUIRED_MODES
+        or (has_channel_binding and sslmode_value != "disable")
+        or ("neon.tech" in hostname and sslmode_value != "disable")
+    )
+
+    connect_args: dict[str, Any] = {}
+    if needs_ssl and not is_local_host:
+        connect_args["ssl"] = "require"
 
     clean_query = urlencode(filtered_params)
     clean_url = urlunsplit((scheme, parts.netloc, parts.path, clean_query, parts.fragment))

@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import forbid_demo_mutation, get_current_user
 from app.core.database import get_db
 from app.models.filament import FilamentPreset
 from app.models.order import Order, OrderStatus
@@ -337,6 +337,8 @@ async def delete_order(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
+    forbid_demo_mutation(current_user)
+
     result = await db.execute(
         select(Order).where(
             Order.id == order_id,

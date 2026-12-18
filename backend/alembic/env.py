@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sys
 from logging.config import fileConfig
 from pathlib import Path
@@ -26,13 +27,16 @@ target_metadata = Base.metadata
 
 
 def get_database_url_and_connect_args() -> tuple[str, dict[str, object]]:
-    """Возвращает подготовленный asyncpg URL и SSL-параметры (в т.ч. для Neon)."""
-    raw_url = settings.DATABASE_URL
+    """Всегда берёт DATABASE_URL из окружения/settings (не из alembic.ini) и готовит SSL для asyncpg."""
+    raw_url = (os.getenv("DATABASE_URL") or settings.DATABASE_URL or "").strip()
     if not raw_url:
         raise RuntimeError(
-            "Переменная DATABASE_URL не задана. Проверьте корневой файл .env."
+            "Переменная окружения DATABASE_URL не задана. "
+            "Укажите её в окружении деплоя или корневом файле .env."
         )
-    return prepare_async_database_url(raw_url)
+    url, connect_args = prepare_async_database_url(raw_url)
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    return url, connect_args
 
 
 def run_migrations_offline() -> None:

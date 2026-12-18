@@ -62,6 +62,13 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def _clean_database_url(cls, value: Any) -> str:
+        if value is None:
+            return ""
+        return str(value).strip().strip('"').strip("'")
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def _validate_cors_origins(cls, value: Any) -> list[str]:

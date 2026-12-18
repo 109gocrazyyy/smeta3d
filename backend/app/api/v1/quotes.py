@@ -9,6 +9,7 @@ from sqlalchemy.orm import joinedload
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
+from app.core.rate_limit import public_confirm_rate_limit
 from app.models.filament import FilamentPreset
 from app.models.order import Order, OrderStatus
 from app.models.printer import PrinterPreset
@@ -203,6 +204,7 @@ async def get_public_quote_model(
 @router.post(
     "/public/{slug}/confirm",
     response_model=PublicQuoteResponse,
+    dependencies=[Depends(public_confirm_rate_limit)],
     summary="Клиент подтверждает заказ по публичной ссылке (без авторизации, идемпотентно)",
 )
 async def confirm_public_quote(

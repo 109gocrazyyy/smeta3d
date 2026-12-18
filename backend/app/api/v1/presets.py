@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import forbid_demo_mutation, get_current_user
 from app.core.database import get_db
 from app.models.filament import FilamentPreset
 from app.models.printer import PrinterPreset
@@ -111,6 +111,8 @@ async def update_printer(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PrinterPresetResponse:
+    forbid_demo_mutation(current_user)
+
     result = await db.execute(
         select(PrinterPreset).where(
             PrinterPreset.id == printer_id,
@@ -153,6 +155,8 @@ async def delete_printer(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
+    forbid_demo_mutation(current_user)
+
     result = await db.execute(
         select(PrinterPreset).where(
             PrinterPreset.id == printer_id,
@@ -261,6 +265,8 @@ async def update_filament(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> FilamentPresetResponse:
+    forbid_demo_mutation(current_user)
+
     result = await db.execute(
         select(FilamentPreset).where(
             FilamentPreset.id == filament_id,
@@ -303,6 +309,8 @@ async def delete_filament(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
+    forbid_demo_mutation(current_user)
+
     result = await db.execute(
         select(FilamentPreset).where(
             FilamentPreset.id == filament_id,
