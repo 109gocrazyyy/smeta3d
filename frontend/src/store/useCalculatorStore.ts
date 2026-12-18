@@ -41,8 +41,13 @@ interface CalculatorState extends ModelGeometry, PrintParams {
   calcLoading: boolean;
   calcError: string | null;
 
+  /** Счётчик загрузок модели во вьювер (меняется при каждом новом файле / тестовой детали). */
+  meshRevision: number;
+
   /** Точка входа для Three.js-движка: обновление геометрии модели. */
   setGeometry: (patch: Partial<ModelGeometry>) => void;
+  /** Новая модель из вьювера: пишет параметры и сбрасывает ручной вес, чтобы смета пересчиталась по объёму. */
+  applyMesh: (geometry: Omit<ModelGeometry, 'manualWeightG'>) => void;
   setParams: (patch: Partial<PrintParams>) => void;
   setPrinterId: (id: string) => void;
   setFilamentId: (id: string) => void;
@@ -95,7 +100,10 @@ export const useCalculatorStore = create<CalculatorState>((set, get) => ({
   calcLoading: false,
   calcError: null,
 
+  meshRevision: 0,
+
   setGeometry: (patch) => set(patch),
+  applyMesh: (geometry) => set((s) => ({ ...geometry, manualWeightG: null, meshRevision: s.meshRevision + 1 })),
   setParams: (patch) => set(patch),
   setPrinterId: (id) => set({ printerId: id }),
   setFilamentId: (id) => set({ filamentId: id }),

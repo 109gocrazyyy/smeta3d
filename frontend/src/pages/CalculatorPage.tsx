@@ -1,11 +1,23 @@
 import { Save } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { CostBreakdown } from '../components/calculator/CostBreakdown';
 import { SaveOrderModal } from '../components/calculator/SaveOrderModal';
 import { NumField } from '../components/ui/NumField';
-import { ViewportSlot } from '../components/viewer/ViewportSlot';
 import { fmtGrams, fmtNum, fmtMoney } from '../lib/format';
 import { buildCalcRequest, useCalculatorStore, type PrintParams } from '../store/useCalculatorStore';
+
+// three.js грузится отдельным чанком, чтобы не утяжелять основной бандл
+const Viewport3D = lazy(() => import('../components/viewer/Viewport3D').then((m) => ({ default: m.Viewport3D })));
+
+function ViewportFallback() {
+  return (
+    <div className="grid-bg flex h-full min-h-[240px] w-full items-center justify-center">
+      <div className="panel num px-3 py-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+        Инициализация 3D-движка...
+      </div>
+    </div>
+  );
+}
 
 function Telemetry({ label, value }: { label: string; value: string }) {
   return (
@@ -69,6 +81,11 @@ export function CalculatorPage() {
     void useCalculatorStore.getState().loadPresets();
   }, []);
 
+  // Новая модель из 3D-вьювера — возвращаемся к расчёту по объёму (ручной вес уже сброшен в сторе)
+  useEffect(() => {
+    if (s.meshRevision > 0) setWeightMode('volume');
+  }, [s.meshRevision]);
+
   // Живой пересчёт с debounce 250 мс
   const reqKey = JSON.stringify(buildCalcRequest(s));
   useEffect(() => {
@@ -88,7 +105,9 @@ export function CalculatorPage() {
 
   const switchMode = (m: 'volume' | 'weight') => {
     setWeightMode(m);
-    s.setGeometry(m === 'volume' ? { manualWeightG: null } : { volumeCm3: null });
+    // Ручной вес имеет приоритет на бэкенде, поэтому объём модели не теряем —
+    // при возврате к режиму «По объёму» расчёт сразу вернётся к данным из вьювера.
+    if (m === 'volume') s.setGeometry({ manualWeightG: null });
   };
 
   return (
@@ -103,7 +122,9 @@ export function CalculatorPage() {
         </div>
 
         <div className="min-h-[240px] flex-1 lg:min-h-0">
-          <ViewportSlot />
+          <Suspense fallback={<ViewportFallback />}>
+            <Viewport3D />
+          </Suspense>
         </div>
 
         <div style={{ backgroundColor: 'var(--bg-panel)', borderTop: '1px solid var(--border-default)' }}>

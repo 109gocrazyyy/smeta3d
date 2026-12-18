@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // three.js (~580 КБ) вынесен в отдельный lazy-чанк вьювера — это ожидаемый размер
+    chunkSizeWarningLimit: 700,
+  },
   server: {
     port: 5173,
     proxy: {
