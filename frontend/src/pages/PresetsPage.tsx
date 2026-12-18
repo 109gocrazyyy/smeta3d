@@ -415,13 +415,13 @@ export function PresetsPage() {
   };
 
   return (
-    <div className="flex min-h-full flex-col md:h-full md:overflow-hidden">
+    <div className="flex min-h-full w-full flex-col overflow-x-hidden md:h-full md:overflow-hidden">
       {/* Шапка */}
       <div
         className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-3"
         style={{ backgroundColor: 'var(--bg-panel)', borderBottom: '1px solid var(--border-default)' }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-sm font-semibold uppercase tracking-wider">База пресетов</h1>
           <div
             className="inline-grid grid-cols-2"
@@ -481,7 +481,7 @@ export function PresetsPage() {
       )}
 
       {/* Список */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
         {loading && printers.length === 0 && filaments.length === 0 ? (
           <div className="num flex h-48 items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
             ЗАГРУЗКА ПРЕСЕТОВ...

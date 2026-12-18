@@ -14,10 +14,11 @@ app = FastAPI(
     description="API инженерного веб-приложения для расчёта стоимости 3D-печати",
 )
 
+cors_origins = settings.cors_origins_list
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials="*" not in cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

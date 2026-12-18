@@ -21,8 +21,8 @@ export function Modal({ title, onClose, children }: Props) {
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className="panel w-full max-w-md overflow-y-auto"
-        style={{ maxHeight: '100dvh' }}
+        className="panel w-full max-w-md overflow-x-hidden overflow-y-auto"
+        style={{ maxHeight: '100dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}
         role="dialog"
         aria-modal="true"
       >

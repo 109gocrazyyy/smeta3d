@@ -332,9 +332,9 @@ export function Viewport3D() {
       {/* Предупреждение о габаритах */}
       {model && !fits && (
         <div
-          className="num pointer-events-none absolute left-1/2 top-12 -translate-x-1/2 px-2.5 py-1 text-xs font-semibold"
+          className="num pointer-events-none absolute left-1/2 top-12 max-w-[calc(100%-16px)] -translate-x-1/2 truncate px-2.5 py-1 text-xs font-semibold"
           role="alert"
-          style={{ backgroundColor: 'var(--status-error)', color: '#fff', borderRadius: 'var(--radius-sm)', whiteSpace: 'nowrap' }}
+          style={{ backgroundColor: 'var(--status-error)', color: '#fff', borderRadius: 'var(--radius-sm)' }}
         >
           Не помещается в область печати · {fmtNum(build.x)}×{fmtNum(build.y)}×{fmtNum(build.z)} мм
         </div>
@@ -405,9 +405,9 @@ export function Viewport3D() {
       )}
 
       {/* Телеметрия модели */}
-      <div className="pointer-events-none absolute bottom-2 left-2 flex flex-col gap-1.5">
+      <div className="pointer-events-none absolute bottom-2 left-2 flex max-w-[calc(100%-100px)] flex-col gap-1.5">
         {model && dims && (
-          <div className="panel num w-[196px] px-2 py-1.5 text-[11px] leading-[1.55]">
+          <div className="panel num w-[196px] max-w-full px-2 py-1.5 text-[11px] leading-[1.55]">
             <div className="mb-0.5 truncate" style={{ color: 'var(--text-primary)' }} title={model.filename}>
               {model.filename}
             </div>
@@ -425,7 +425,7 @@ export function Viewport3D() {
             )}
           </div>
         )}
-        <div className="num flex items-center gap-2 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+        <div className="num flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
           <span><span style={{ color: 'var(--status-error)' }}>X</span> ширина</span>
           <span><span style={{ color: 'var(--status-ok)' }}>Y</span> глубина</span>
           <span><span style={{ color: 'var(--accent-primary)' }}>Z</span> высота</span>

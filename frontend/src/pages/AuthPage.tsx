@@ -41,7 +41,7 @@ export function AuthPage() {
   };
 
   return (
-    <div className="grid-bg flex min-h-dvh items-center justify-center p-4">
+    <div className="grid-bg flex min-h-[100dvh] w-full items-center justify-center overflow-x-hidden p-4">
       <div className="panel w-full max-w-[360px]">
         <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--border-default)' }}>
           <div className="num text-sm font-semibold" style={{ color: 'var(--accent-primary)' }}>

@@ -93,13 +93,13 @@ export function AnalyticsPage() {
     data && data.total_revenue > 0 ? Math.max(0, Math.min(100, (data.total_profit / data.total_revenue) * 100)) : 0;
 
   return (
-    <div className="flex min-h-full flex-col md:h-full md:overflow-hidden">
+    <div className="flex min-h-full w-full flex-col overflow-x-hidden md:h-full md:overflow-hidden">
       {/* Шапка */}
       <div
-        className="flex shrink-0 items-center justify-between gap-3 px-4 py-3"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-3"
         style={{ backgroundColor: 'var(--bg-panel)', borderBottom: '1px solid var(--border-default)' }}
       >
-        <div className="flex items-baseline gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-sm font-semibold uppercase tracking-wider">Аналитика</h1>
           {data && (
             <span className="num text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -114,7 +114,7 @@ export function AnalyticsPage() {
       </div>
 
       {/* Контент */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
         {loading && !data ? (
           <div className="num flex h-48 items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
             ЗАГРУЗКА АНАЛИТИКИ...
@@ -175,7 +175,7 @@ export function AnalyticsPage() {
             {/* Структура выручки (себестоимость / прибыль) */}
             {data.total_revenue > 0 && (
               <section className="panel overflow-hidden">
-                <div className="section-title flex items-center justify-between">
+                <div className="section-title flex flex-wrap items-center justify-between gap-1">
                   <span>Структура выручки</span>
                   <span className="num normal-case">
                     Себестоимость {fmtPercent(costShare)} / Прибыль {fmtPercent(profitShare)}
@@ -226,7 +226,7 @@ export function AnalyticsPage() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {/* Заказы по статусам */}
               <section className="panel flex flex-col overflow-hidden">
-                <div className="section-title flex items-center justify-between">
+                <div className="section-title flex flex-wrap items-center justify-between gap-1">
                   <span>Заказы по статусам</span>
                   <span className="num normal-case">{data.total_orders} шт</span>
                 </div>
@@ -272,7 +272,7 @@ export function AnalyticsPage() {
                             className="flex flex-col gap-1.5 py-2.5 first:pt-1 last:pb-0"
                             style={{ borderColor: 'var(--border-default)' }}
                           >
-                            <div className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                               <div className="flex items-center gap-2">
                                 <span
                                   className="inline-block h-2.5 w-2.5 shrink-0"
@@ -280,12 +280,12 @@ export function AnalyticsPage() {
                                 />
                                 <span className="font-medium">{meta.label}</span>
                               </div>
-                              <div className="num flex items-center gap-3">
+                              <div className="num flex items-center gap-2 sm:gap-3">
                                 <span>
                                   {item.count} шт{' '}
                                   <span style={{ color: 'var(--text-secondary)' }}>({fmtPercent(pct)})</span>
                                 </span>
-                                <span className="w-24 text-right font-medium">{fmtMoney(item.revenue)}</span>
+                                <span className="min-w-[80px] text-right font-medium sm:w-24">{fmtMoney(item.revenue)}</span>
                               </div>
                             </div>
                             <MeterBar percent={pct} color={meta.color} />
@@ -299,7 +299,7 @@ export function AnalyticsPage() {
 
               {/* Расход и стоимость по материалам */}
               <section className="panel flex flex-col overflow-hidden">
-                <div className="section-title flex items-center justify-between">
+                <div className="section-title flex flex-wrap items-center justify-between gap-1">
                   <span>Расход по материалам</span>
                   <span className="num normal-case">
                     {fmtMoney(totalMatCost)} · {totalWeightG >= 1000 ? fmtKg(totalWeightG / 1000) : fmtGrams(totalWeightG)}
@@ -346,7 +346,7 @@ export function AnalyticsPage() {
                             className="flex flex-col gap-1.5 py-2.5 first:pt-1 last:pb-0"
                             style={{ borderColor: 'var(--border-default)' }}
                           >
-                            <div className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                               <div className="flex items-center gap-2">
                                 <span
                                   className="inline-block h-2.5 w-2.5 shrink-0"
@@ -357,14 +357,14 @@ export function AnalyticsPage() {
                                   {item.orders_count} зак.
                                 </span>
                               </div>
-                              <div className="num flex items-center gap-3">
+                              <div className="num flex items-center gap-2 sm:gap-3">
                                 <span>
                                   {item.total_weight_g >= 1000
                                     ? `${fmtNum(item.total_weight_kg)} кг`
                                     : fmtGrams(item.total_weight_g)}{' '}
                                   <span style={{ color: 'var(--text-secondary)' }}>({fmtPercent(weightPct)})</span>
                                 </span>
-                                <span className="w-24 text-right font-medium">
+                                <span className="min-w-[80px] text-right font-medium sm:w-24">
                                   {fmtMoney(item.total_material_cost)}
                                 </span>
                               </div>

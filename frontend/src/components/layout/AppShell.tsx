@@ -21,7 +21,7 @@ export function AppShell() {
   const studio = user?.studio_name ?? 'Смета3D';
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden md:flex-row" style={{ backgroundColor: 'var(--bg-base)' }}>
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden md:flex-row" style={{ backgroundColor: 'var(--bg-base)' }}>
       {/* Десктопный сайдбар */}
       <aside
         className="hidden w-[200px] shrink-0 flex-col md:flex"
@@ -89,7 +89,7 @@ export function AppShell() {
         </button>
       </header>
 
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto md:overflow-hidden">
+      <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto md:overflow-hidden">
         <Outlet />
       </main>
 

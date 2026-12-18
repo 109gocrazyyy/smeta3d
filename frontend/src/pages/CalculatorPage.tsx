@@ -146,9 +146,9 @@ export function CalculatorPage() {
   };
 
   return (
-    <div className="flex min-h-full flex-col lg:h-full lg:flex-row">
+    <div className="flex min-h-full w-full flex-col overflow-x-hidden lg:h-full lg:flex-row">
       {/* Рабочая область */}
-      <div className="flex min-w-0 flex-col lg:min-h-0 lg:flex-[3]" style={{ borderRight: '1px solid var(--border-default)' }}>
+      <div className="flex min-w-0 flex-col lg:min-h-0 lg:flex-[3] lg:border-r lg:border-[var(--border-default)]">
         <div className="grid grid-cols-2 sm:grid-cols-4" style={{ backgroundColor: 'var(--bg-panel)', borderBottom: '1px solid var(--border-default)' }}>
           <Telemetry label="Файл" value={s.filename || '—'} />
           <Telemetry label="Габариты, мм" value={hasDim ? `${fmtNum(dim.x)}×${fmtNum(dim.y)}×${fmtNum(dim.z)}` : '—'} />
@@ -156,7 +156,7 @@ export function CalculatorPage() {
           <Telemetry label="Вес (1 шт)" value={s.result ? fmtGrams(s.result.weight_per_unit_g) : s.manualWeightG ? fmtGrams(s.manualWeightG) : '—'} />
         </div>
 
-        <div className="min-h-[240px] flex-1 lg:min-h-0">
+        <div className="h-[300px] min-h-[240px] w-full sm:h-[360px] lg:h-auto lg:min-h-0 lg:flex-1">
           <Suspense fallback={<ViewportFallback />}>
             <Viewport3D />
           </Suspense>
@@ -197,7 +197,7 @@ export function CalculatorPage() {
       </div>
 
       {/* Инспектор */}
-      <aside className="flex w-full shrink-0 flex-col lg:w-[400px] lg:overflow-y-auto" style={{ backgroundColor: 'var(--bg-panel)' }}>
+      <aside className="flex w-full min-w-0 shrink-0 flex-col lg:w-[400px] lg:overflow-y-auto" style={{ backgroundColor: 'var(--bg-panel)' }}>
         <Block title="Оборудование и материал">
           {s.presetsError && (
             <div className="mb-2 text-xs" style={{ color: 'var(--status-error)' }}>

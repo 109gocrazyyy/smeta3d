@@ -51,7 +51,7 @@ function StatusSelect({
       onChange={(e) => onChange(e.target.value as OrderStatus)}
       className="cursor-pointer py-1 pl-2 pr-6 text-[11px] font-medium outline-none"
       style={{
-        height: 26,
+        minHeight: 26,
         color: meta.color,
         backgroundColor: meta.bg,
         border: `1px solid ${meta.border}`,
@@ -130,7 +130,7 @@ function OrderDetailsDrawer({
       <div
         role="dialog"
         aria-modal="true"
-        className="flex h-full w-full max-w-lg flex-col"
+        className="flex h-[100dvh] w-full max-w-lg flex-col overflow-x-hidden"
         style={{ backgroundColor: 'var(--bg-panel)', borderLeft: '1px solid var(--border-default)' }}
       >
         <div
@@ -269,10 +269,10 @@ function OrderDetailsDrawer({
           {/* Публичная ссылка */}
           <section className="px-4 py-3">
             <div className="label">Публичная смета</div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 sm:flex-nowrap">
               <input
                 readOnly
-                className="field num"
+                className="field num min-w-0 flex-1"
                 value={publicUrl}
                 onFocus={(e) => e.currentTarget.select()}
               />
@@ -454,7 +454,7 @@ export function OrdersPage() {
   const totalRevenue = orders.reduce((acc, o) => acc + (o.status === 'cancelled' ? 0 : o.total_price), 0);
 
   return (
-    <div className="flex min-h-full flex-col md:h-full md:overflow-hidden">
+    <div className="flex min-h-full w-full flex-col overflow-x-hidden md:h-full md:overflow-hidden">
       {/* Шапка */}
       <div
         className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-3"
@@ -556,7 +556,7 @@ export function OrdersPage() {
       )}
 
       {/* Контент */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {loading && orders.length === 0 ? (
           <div className="num flex h-48 items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
             ЗАГРУЗКА ЗАКАЗОВ...
@@ -808,41 +808,41 @@ export function OrdersPage() {
                     >
                       <button
                         type="button"
-                        className="btn !h-8 !px-2 text-[11px]"
+                        className="btn min-w-0 !h-8 !gap-1 !px-1.5 text-[11px]"
                         onClick={() => setSelectedOrder(order)}
                       >
-                        <Eye size={13} />
-                        Детали
+                        <Eye size={13} className="shrink-0" />
+                        <span className="truncate">Детали</span>
                       </button>
                       <button
                         type="button"
-                        className="btn !h-8 !px-2 text-[11px]"
+                        className="btn min-w-0 !h-8 !gap-1 !px-1.5 text-[11px]"
                         onClick={() => void handleCopyLink(order)}
                       >
                         {isCopied ? (
-                          <Check size={13} style={{ color: 'var(--status-ok)' }} />
+                          <Check size={13} className="shrink-0" style={{ color: 'var(--status-ok)' }} />
                         ) : (
-                          <Copy size={13} />
+                          <Copy size={13} className="shrink-0" />
                         )}
                         <span className="truncate">{isCopied ? 'Скопир.' : 'Ссылка'}</span>
                       </button>
                       <button
                         type="button"
-                        className="btn !h-8 !px-2 text-[11px]"
+                        className="btn min-w-0 !h-8 !gap-1 !px-1.5 text-[11px]"
                         disabled={isPdfBusy}
                         onClick={() => void handleDownloadPdf(order)}
                       >
-                        <FileText size={13} />
-                        {isPdfBusy ? '...' : 'PDF'}
+                        <FileText size={13} className="shrink-0" />
+                        <span className="truncate">{isPdfBusy ? '...' : 'PDF'}</span>
                       </button>
                       <button
                         type="button"
-                        className="btn !h-8 !px-2 text-[11px]"
+                        className="btn min-w-0 !h-8 !gap-1 !px-1.5 text-[11px]"
                         style={{ color: 'var(--status-error)' }}
                         onClick={() => setDeleteTarget(order)}
                       >
-                        <Trash2 size={13} />
-                        Удал.
+                        <Trash2 size={13} className="shrink-0" />
+                        <span className="truncate">Удал.</span>
                       </button>
                     </div>
                   </article>

@@ -102,7 +102,7 @@ export function PublicQuotePage() {
   };
 
   return (
-    <div className="min-h-dvh w-full" style={{ backgroundColor: 'var(--bg-base)' }}>
+    <div className="min-h-[100dvh] w-full overflow-x-hidden" style={{ backgroundColor: 'var(--bg-base)' }}>
       {/* Верхняя полоса */}
       <header
         className="w-full"
@@ -180,7 +180,7 @@ export function PublicQuotePage() {
                       <div className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
                         Коммерческая смета на 3D-печать
                       </div>
-                      <h1 className="mt-1 text-lg font-semibold tracking-tight">{quote.studio_name}</h1>
+                      <h1 className="mt-1 break-words text-lg font-semibold tracking-tight">{quote.studio_name}</h1>
                       <div className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
                         Клиент: <span style={{ color: 'var(--text-primary)' }}>{quote.client_name}</span>
                       </div>
@@ -263,8 +263,8 @@ export function PublicQuotePage() {
                 <section className="panel overflow-hidden">
                   <div className="section-title">Итоговая спецификация</div>
                   <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="grid grid-cols-2 gap-6 sm:flex sm:items-baseline sm:gap-8">
-                      <div>
+                    <div className="grid grid-cols-2 gap-4 sm:flex sm:items-baseline sm:gap-8">
+                      <div className="min-w-0">
                         <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
                           Итого к оплате
                         </div>

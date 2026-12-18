@@ -10,8 +10,8 @@ import { isOverhang, overhangThreshold, type MeshAnalysis } from '../../lib/mesh
  */
 
 const COLOR_BG = 0x0b0d10;
-const COLOR_GRID_MINOR = 0x171b22;
-const COLOR_GRID_MAJOR = 0x262c36;
+const COLOR_GRID_MINOR = 0x222834;
+const COLOR_GRID_MAJOR = 0x353e4f;
 const COLOR_FRAME = 0x3a4150;
 const COLOR_FRAME_ERROR = 0xef4444;
 const COLOR_BED = 0x0f1216;
@@ -118,6 +118,7 @@ export class ViewerEngine {
     controls.screenSpacePanning = true;
     controls.rotateSpeed = 0.8;
     controls.zoomSpeed = 1.1;
+    controls.maxPolarAngle = Math.PI * 0.95;
     controls.addEventListener('change', this.invalidate);
     this.controls = controls;
 
@@ -254,34 +255,44 @@ export class ViewerEngine {
     const hx = v.x / 2;
     const hz = v.y / 2;
 
-    // Плита стола
+    // Плита стола (односторонняя: прозрачна при взгляде снизу, чтобы не перекрывать дно и нависания)
     const bed = new THREE.Mesh(
       new THREE.PlaneGeometry(v.x, v.y),
-      new THREE.MeshBasicMaterial({ color: COLOR_BED, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+      new THREE.MeshBasicMaterial({
+        color: COLOR_BED,
+        side: THREE.FrontSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      }),
     );
     bed.rotation.x = -Math.PI / 2;
     bed.position.y = -0.02;
     g.add(bed);
 
-    // Сетка: 10 мм — тонкая, 50 мм — основная
+    // Сетка: 10 мм — тонкая, 50 мм — основная (полупрозрачная, на y = -0.01 без z-fighting с дном модели)
     const minor: number[] = [];
     const major: number[] = [];
     const step = 10;
+    const gridY = -0.01;
     for (let x = -hx; x <= hx + 1e-6; x += step) {
       const isMajor = Math.abs(Math.round((x + hx) / step) % 5) === 0;
-      (isMajor ? major : minor).push(x, 0, -hz, x, 0, hz);
+      (isMajor ? major : minor).push(x, gridY, -hz, x, gridY, hz);
     }
     for (let z = -hz; z <= hz + 1e-6; z += step) {
       const isMajor = Math.abs(Math.round((z + hz) / step) % 5) === 0;
-      (isMajor ? major : minor).push(-hx, 0, z, hx, 0, z);
+      (isMajor ? major : minor).push(-hx, gridY, z, hx, gridY, z);
     }
-    const mkLines = (arr: number[], color: number) => {
+    const mkLines = (arr: number[], color: number, opacity: number) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-      return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color }));
+      return new THREE.LineSegments(
+        geo,
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+      );
     };
-    g.add(mkLines(minor, COLOR_GRID_MINOR));
-    g.add(mkLines(major, COLOR_GRID_MAJOR));
+    g.add(mkLines(minor, COLOR_GRID_MINOR, 0.45));
+    g.add(mkLines(major, COLOR_GRID_MAJOR, 0.65));
 
     // Каркас рабочей области
     const box = new THREE.BoxGeometry(v.x, v.z, v.y);

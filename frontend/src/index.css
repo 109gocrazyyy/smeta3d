@@ -19,6 +19,7 @@ html,
 body,
 #root {
   height: 100%;
+  min-height: 100dvh;
   margin: 0;
   background-color: var(--bg-base);
   color: var(--text-primary);
@@ -28,6 +29,7 @@ body,
   -webkit-text-size-adjust: 100%;
 }
 
+html,
 body {
   overflow-x: hidden;
 }
@@ -153,7 +155,12 @@ input[type='range'] {
 }
 
 /* iOS Safari: шрифт полей >= 16px, иначе страница масштабируется при фокусе */
-@media (max-width: 767px) {
+@media (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
   .field {
     height: 38px;
     font-size: 16px;
